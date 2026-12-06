@@ -1,11 +1,21 @@
 {
-  "name": "wildhaven-flight",
+  "name": "worldgen",
+  "displayName": "WorldGen",
+  "description": "A schema-driven procedural world generator and Three.js inspection editor.",
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "keywords": [
+    "worldgen",
+    "three.js",
+    "procedural-generation",
+    "typescript"
+  ],
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc -b && vite build",
+    "build": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit && vite build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
@@ -13,6 +23,7 @@
   },
   "devDependencies": {
     "@types/three": "^0.187.0",
+    "prettier": "^3.10.2",
     "typescript": "~7.0.2",
     "vite": "^8.4.1"
   }

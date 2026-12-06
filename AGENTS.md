@@ -1,0 +1,38 @@
+# WorldGen Contributor Guide
+
+## Project purpose
+
+WorldGen is a browser-based, schema-driven procedural world generator built with TypeScript and Three.js. It is an interactive editor, not just a game: typed builders create inspectable world objects; objects expose metadata, spatial anchors, documented properties, and callable methods; the editor lets users regenerate, fly through, inspect, and modify a seeded world.
+
+## Language policy
+
+- Use English for all project-authored content: source code, identifiers, comments, documentation, UI copy, schema descriptions, labels, and commit-facing project metadata.
+- Keep code comments in English.
+- Do not introduce Russian strings into the application UI or source documentation.
+
+## Architecture rules
+
+- Keep builders in their own folders under `src/builders/`; use nested category folders where useful.
+- Declare every builder's input with the shared schema DSL. Derive TypeScript input types from those schemas; do not maintain parallel hand-written parameter interfaces.
+- Describe every public input and method argument in English. Prefer nested schema fields over opaque JSON blobs.
+- Register builders through the runtime registry. Resolve builders by identity, builder type, output object type, and the composable query DSL rather than importing concrete implementations throughout the application.
+- Represent generated entities as `WorldObject` instances with typed object kinds, schema-described properties, documented anchors, and documented methods.
+- Use Three.js groups and meshes for visible geometry. Keep anchor volumes separate from presentation meshes when necessary; mark invisible spatial helpers explicitly and support a debug visualization mode.
+- Preserve deterministic generation: the same seed and builder configuration must produce the same result.
+- Keep rendering, generation, schema/registry infrastructure, and editor UI in separate modules.
+- Favor strict TypeScript. Do not weaken compiler settings or replace typed structures with `any` to make code compile.
+
+## Builder and object contracts
+
+- Builders are composable functions with a typed schema, declared input/output object types, and a stable registry identifier.
+- Builders may receive existing objects or builder references. A builder query can constrain builder type, produced object type, schema fields, nested values, and an explicit predicate fallback.
+- Object metadata, anchors, properties, and methods must survive deep-copy operations. A copied object must have independent mutable method state and geometry hierarchy.
+- Method schemas describe their arguments and result behavior. Numeric normalized controls must expose usable minimum, maximum, and step metadata to the editor.
+
+## Quality bar
+
+- Keep the project runnable with `pnpm dev` and production-buildable with `pnpm build`.
+- Always run `pnpm format` after making project changes and before finishing the task. Then run `pnpm format:check` to confirm the repository is formatted.
+- Update `docs/architecture-plan.md` when the approved implementation sequence or architectural decisions materially change.
+- Prefer small, discoverable modules over a single application file.
+- Avoid unrelated dependencies; explain any new runtime dependency in project documentation.

@@ -1,0 +1,85 @@
+# WorldGen
+
+WorldGen is a schema-driven procedural world generator and Three.js inspection editor. It generates deterministic terrain and lets you fly through, select, inspect, and copy generated objects.
+
+## Quick start
+
+```sh
+pnpm install
+pnpm dev
+```
+
+Open the local Vite URL shown in the terminal. Create a production build with `pnpm build` and serve it with `pnpm preview`.
+
+## Editor controls
+
+- Change the seed, season, forest density, house count, or trail count, then select **Regenerate**.
+- Click a visible scene object to inspect its type, properties, anchors, builder schema, and methods.
+- Use the normalized door-opening slider to control a selected house in real time.
+- Select **Copy Object** to deep-copy the selected hierarchy and its metadata, anchors, and method behavior.
+- Select **Show Anchors** to display spatial helper polygons and volumes.
+- Select **Flight Mode** or press `F` to fly. Use `W/A/S/D` to move, mouse movement to look around, `Space`/`Ctrl` or `E`/`Q` for vertical movement, `Shift` to boost, and `Esc` to leave flight.
+
+## Source layout
+
+```text
+src/
+  builders/             One schema-backed builder per folder
+    forest/
+    grass/
+    house/
+    house-placement/
+    interior-layout/
+    landscape/
+    table/
+    trails/
+    trees/conifer/
+  core/
+    builders/           Typed builder definitions, query DSL, and registry
+    schema/             Runtime validation and inferred TypeScript schema DSL
+    world/              WorldObject, metadata, anchors, and methods
+  ui/                   Schema-driven object and builder inspectors
+  viewport/             Three.js renderer, selection, flight, and anchor debug
+  world/                Default world composition
+```
+
+## Adding a builder
+
+1. Create a folder under `src/builders/` and declare its input with the shared `schema` API. Give every field an English label and description; use nested object and array schemas for structured input.
+2. Derive the input type with `Infer<typeof YourInputSchema>`.
+3. Export a `defineBuilder` definition with a stable ID, builder category, output object kind, input schema, and typed `build` function.
+4. Create a `WorldObject` with an object-property schema. Add documented anchors and method schemas for placement surfaces or interactions.
+5. Register the builder in `src/core/builders/register-default-builders.ts`. Resolve compatible builders through `BuildContext.registry` and `BuilderRegistry.find`/`resolve`.
+
+## Schema query examples
+
+```ts
+registry.find({ outputType: 'tree', inputs: { species: { equals: 'pine' } } });
+registry.resolve({ builderType: 'landscape', outputType: 'landscape' });
+registry.find({ inputs: { composition: { fields: { forest: { fields: { settings: { fields: {
+  treeHeight: { allOf: [{ minimum: 8 }, { maximum: 14 }] },
+  species: { anyOf: [{ equals: 'pine' }, { equals: 'birch' }] },
+} } } } } } } } });
+registry.find({ where: (definition) => definition.id.startsWith('studio.') });
+```
+
+The query DSL supports output and builder kinds, enum/number constraints, nested object fields, array member predicates, `allOf`/`anyOf`/`not` composition, and a typed callback for unusual selection rules. Builder inputs can also contain existing `WorldObject` instances, which are runtime-validated by the schema DSL. Anchor geometry is validated by a nested point/box/polygon/surface schema, and method arguments and results are validated at invocation time.
+
+## Current builder catalog
+
+| Builder                    | Output    | Purpose                                                                               |
+| -------------------------- | --------- | ------------------------------------------------------------------------------------- |
+| `landscape.terrain`        | Landscape | Procedurally textured seasonal terrain, mountain, river, clearing, and elevation data |
+| `world.landscape-composer` | Landscape | Resolves nested trails, houses, forest, and grass builders                            |
+| `trail.network`            | Trail     | Adds walkable routes before vegetation and house placement                            |
+| `tree.conifer.procedural`  | Tree      | Builds a standalone parameterized tree model                                          |
+| `forest.distribution`      | Forest    | Uses terrain height, slope, river, trail, and clearing information                    |
+| `grass.biome-aware`        | Grass     | Adds meadow and forest-floor grass while respecting exclusion anchors                 |
+| `house.cabin`              | House     | Builds a standalone house with an animated door and optional interior layout builder  |
+| `placement.houses`         | House     | Places registered house-builder output at suitable landscape sites                    |
+| `interior-layout.default`  | House     | Places registered table objects on the house interior anchor                          |
+| `table.wooden`             | Table     | Builds a configurable table with a tabletop placement surface                         |
+
+## Project conventions
+
+Project-authored UI, identifiers, schema descriptions, docs, and code comments are English-only. TypeScript remains strict; input types are inferred from runtime schemas. The product name is `WorldGen`. The package manifest uses the lowercase npm package name `worldgen`, as required by npm package naming rules.
