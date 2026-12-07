@@ -72,7 +72,11 @@ export class FlightController {
     return this.pointerLocked;
   }
 
-  update(delta: number, terrainHeightAt: (x: number, z: number) => number | undefined): void {
+  update(
+    delta: number,
+    terrainHeightAt: (x: number, z: number) => number | undefined,
+    resolvePosition?: (from: THREE.Vector3, to: THREE.Vector3) => THREE.Vector3,
+  ): void {
     if (!this.active) return;
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     this.forward.set(
@@ -90,18 +94,24 @@ export class FlightController {
     if (this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('KeyQ'))
       this.desiredVelocity.y -= 1;
     const boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const maximumSpeed = this.spaceMode ? (boost ? 450 : 85) : (boost ? 86 : 34);
+    const currentGround = terrainHeightAt(this.camera.position.x, this.camera.position.z);
+    const underground = currentGround !== undefined && this.camera.position.y < currentGround;
+    const maximumSpeed = this.spaceMode ? (boost ? 450 : 85) : underground ? (boost ? 14 : 7) : (boost ? 86 : 34);
     if (this.desiredVelocity.lengthSq() > 0) this.desiredVelocity.normalize().multiplyScalar(maximumSpeed);
     this.velocity.lerp(this.desiredVelocity, 1 - Math.exp(-3.5 * delta));
     if (this.desiredVelocity.lengthSq() === 0) this.velocity.multiplyScalar(Math.exp(-2.1 * delta));
+    const previous = resolvePosition ? this.camera.position.clone() : undefined;
     this.camera.position.addScaledVector(this.velocity, delta);
     if (!this.spaceMode) {
       this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -440, 440);
       this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -440, 440);
     }
     const groundHeight = terrainHeightAt(this.camera.position.x, this.camera.position.z);
-    if (groundHeight !== undefined)
+    if (previous && resolvePosition) {
+      this.camera.position.copy(resolvePosition(previous, this.camera.position));
+    } else if (groundHeight !== undefined) {
       this.camera.position.y = Math.max(this.camera.position.y, groundHeight + 2.5);
+    }
     this.emit(
       groundHeight === undefined ? 0 : Math.max(0, this.camera.position.y - groundHeight),
       this.velocity.length() * 3.6,

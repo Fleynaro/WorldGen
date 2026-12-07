@@ -13,6 +13,8 @@ import { defaultStarWarsSpaceInput } from './builders/space/scene/star-wars.sche
 import { createDefaultWorldInput } from './world/default-world';
 import type { WorldProfile } from './world/world-profile';
 import { landscapeHeightAt } from './builders/landscape/landscape.builder';
+import { getCaveVolumes, resolveCaveFlight } from './builders/caves/cave-access';
+import type { CavePlan } from './builders/caves/cave-plan';
 import type { LandscapeComposerInput } from './builders/landscape/landscape.builder';
 import { rootLogger } from './core/logging/logger';
 import { setupLogViewer } from './ui/log-viewer';
@@ -43,6 +45,7 @@ const shipLength = get<HTMLInputElement>('#shipLength');
 const forestCountInput = get<HTMLInputElement>('#forestCount');
 const houseCountInput = get<HTMLInputElement>('#houseCount');
 const trailCountInput = get<HTMLInputElement>('#trailCount');
+const caveCountInput = get<HTMLInputElement>('#caveCount');
 const cityFootprintInput = get<HTMLInputElement>('#cityFootprint');
 const cityDensityInput = get<HTMLInputElement>('#cityDensity');
 const roadComplexityInput = get<HTMLInputElement>('#roadComplexity');
@@ -71,6 +74,8 @@ const inspectorElements: InspectorElements = {
 const registry = createDefaultBuilderRegistry();
 const editor = createRenderer(canvas);
 const flight = new FlightController(editor.camera, canvas);
+const caveLight = new THREE.PointLight('#fff0d6', 0, 19, 2);
+editor.scene.add(caveLight);
 const anchors = new AnchorDebugLayer(editor.scene);
 let activeWorld: WorldObject | undefined;
 let selectedObject: WorldObject | undefined;
@@ -221,6 +226,18 @@ function regenerate(): void {
                 },
               }
             : {}),
+          ...(defaults.composition.caves
+            ? {
+                caves: {
+                  ...defaults.composition.caves,
+                  settings: {
+                    ...defaults.composition.caves.settings,
+                    enabled: Number(caveCountInput.value) > 0,
+                    count: Math.max(1, Number(caveCountInput.value)),
+                  },
+                },
+              }
+            : {}),
           ...(defaults.composition.forest
             ? {
                 forest: {
@@ -330,6 +347,23 @@ function toggleFlight(): void {
   flight.enter(position, target);
 }
 
+function exploreCaves(): void {
+  if (!activeWorld || activeWorld.metadata.objectType !== ObjectKind.Landscape) return;
+  const cave = activeWorld.children.find(
+    (child): child is WorldObject => child instanceof WorldObject && child.metadata.objectType === ObjectKind.Cave,
+  );
+  const plan = (cave?.userData.cavePlans as CavePlan[] | undefined)?.[0];
+  if (!plan) {
+    showToast('Generate a woodland world with caves first.');
+    return;
+  }
+  const entry = plan.chambers[plan.entrance]!;
+  const edge = plan.passages.find(([a, b]) => a === plan.entrance || b === plan.entrance);
+  const next = edge ? plan.chambers[edge[0] === plan.entrance ? edge[1] : edge[0]]! : entry;
+  flight.enter(new THREE.Vector3(...entry.center), new THREE.Vector3(...next.center));
+  showToast('Explore with WASD. Space ascends; Q descends.');
+}
+
 function updateFlightState(state: FlightState): void {
   app.classList.toggle('is-flying', state.active);
   flightHud.hidden = !state.active;
@@ -352,6 +386,10 @@ function toggleAnchors(): void {
 
 function copySelection(): void {
   if (!selectedObject || !activeWorld) return;
+  if (selectedObject.metadata.objectType === ObjectKind.Cave) {
+    showToast('Cave networks are terrain-bound. Regenerate the landscape to create more.');
+    return;
+  }
   const copiedName = selectedObject.metadata.displayName;
   copyCount++;
   selectedObject.updateWorldMatrix(true, false);
@@ -393,6 +431,7 @@ get<HTMLButtonElement>('#randomSeedButton').addEventListener('click', () => {
 });
 generateButton.addEventListener('click', regenerate);
 flyButton.addEventListener('click', toggleFlight);
+get<HTMLButtonElement>('#exploreCaves').addEventListener('click', exploreCaves);
 get<HTMLButtonElement>('#anchorsToggle').addEventListener('click', toggleAnchors);
 get<HTMLButtonElement>('#copyObjectButton').addEventListener('click', copySelection);
 get<HTMLButtonElement>('#focusObjectButton').addEventListener('click', focusSelection);
@@ -417,6 +456,7 @@ const syncRangeOutput = (input: HTMLInputElement, outputId: string): void => {
 forestCountInput.addEventListener('input', () => syncRangeOutput(forestCountInput, '#forestCountValue'));
 houseCountInput.addEventListener('input', () => syncRangeOutput(houseCountInput, '#houseCountValue'));
 trailCountInput.addEventListener('input', () => syncRangeOutput(trailCountInput, '#trailCountValue'));
+caveCountInput.addEventListener('input', () => syncRangeOutput(caveCountInput, '#caveCountValue'));
 cityFootprintInput.addEventListener('input', () =>
   syncRangeOutput(cityFootprintInput, '#cityFootprintValue'),
 );
@@ -436,7 +476,7 @@ function updateProfileControls(profile: WorldProfile): void {
   citySettings.hidden = profile !== 'small-town' && profile !== 'city';
   const descriptions: Record<WorldProfile, string> = {
     'open-meadow': 'A quiet open landscape with gentle terrain and broad grassy clearings.',
-    'woodland-retreat': 'A quiet landscape with winding trails, cottages, grass, and forest.',
+    'woodland-retreat': 'A quiet woodland with trails, cottages, rivers, and explorable underground cave networks.',
     'small-town': 'A compact, low-rise town with curving streets, homes, shops, and civic places.',
     'star-wars-space': 'A cinematic orbital encounter with Endor, the Death Star and an Imperial Star Destroyer.',
     city: 'A layered metropolitan skyline with rings, boulevards, interchanges, bridges, and varied districts.',
@@ -482,7 +522,16 @@ function animate(timestamp: number): void {
   requestAnimationFrame(animate);
   frameTimer.update(timestamp);
   const delta = Math.min(frameTimer.getDelta(), 0.05);
-  flight.update(delta, (x, z) => (activeWorld?.metadata.objectType === ObjectKind.Landscape ? landscapeHeightAt(activeWorld, x, z) : undefined));
+  const landscape = activeWorld?.metadata.objectType === ObjectKind.Landscape ? activeWorld : undefined;
+  const hasCaves = landscape && getCaveVolumes(landscape).length > 0;
+  flight.update(
+    delta,
+    (x, z) => landscape ? landscapeHeightAt(landscape, x, z) : undefined,
+    landscape && hasCaves ? (from, to) => resolveCaveFlight(landscape, from, to) : undefined,
+  );
+  const camera = editor.camera.position;
+  caveLight.position.copy(camera);
+  caveLight.intensity = landscape && hasCaves && camera.y < landscapeHeightAt(landscape, camera.x, camera.z) ? 75 : 0;
   if (!document.querySelector('dialog[open]')) editor.render(delta);
 }
 requestAnimationFrame(animate);

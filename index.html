@@ -87,7 +87,7 @@
           ><span>⌄</span>
         </div>
         <p id="profileDescription" class="profile-description">
-          A quiet landscape with winding trails, cottages, grass, and forest.
+          A quiet woodland with trails, cottages, rivers, and explorable underground cave networks.
         </p>
         <label class="field-label" for="seasonSelect">SEASON</label>
         <div class="select-wrap">
@@ -121,6 +121,11 @@
             ><span>TRAILS</span><output id="trailCountValue">4</output></label
           >
           <input id="trailCount" class="range-input" type="range" min="1" max="7" step="1" value="4" />
+          <label class="range-label" for="caveCount">
+            <span>CAVE SYSTEMS</span><output id="caveCountValue">2</output>
+          </label>
+          <input id="caveCount" class="range-input" type="range" min="0" max="3" step="1" value="2" />
+          <button id="exploreCaves" class="secondary-button" type="button">EXPLORE CAVES</button>
         </div>
         <div id="citySettings" hidden>
           <div class="rail-separator"></div>

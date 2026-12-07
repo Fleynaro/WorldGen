@@ -50,6 +50,8 @@ type PreviewFixtureName = 'landscape' | 'house' | 'roads' | 'trails';
 type PreviewFixtures = Partial<Record<PreviewFixtureName, WorldObject>>;
 type PreviewCase = { readonly input: Record<string, unknown>; readonly fixtures: PreviewFixtures };
 
+import { defaultCaveSettings, defaultDungeonInput } from './builders/caves/cave.schema';
+
 const sampleSeed = 7401;
 const registry = createDefaultBuilderRegistry();
 const builderModules = import.meta.glob<Record<string, unknown>>('./builders/**/*.builder.ts', {
@@ -210,6 +212,18 @@ function makePreviewCase(builderId: string): PreviewCase {
       return { input: { ...defaultVectorShipInput, seed }, fixtures: {} };
     case 'world.star-wars-space':
       return { input: { ...defaultStarWarsSpaceInput, seed }, fixtures: {} };
+    case 'caves.dungeon':
+      return { input: { ...defaultDungeonInput, seed }, fixtures: {} };
+    case 'caves.network': {
+      const landscape = landscapeBuilder.build(
+        { ...defaultLandscapeInput, seed, width: 240, terrainResolution: 64, riverCount: 0, clearingCount: 1 },
+        createBuildContext(seed, 'builder-lab-fixture-caves', registry),
+      );
+      return {
+        input: { landscape: { $fixture: 'landscape' }, seed, ...defaultCaveSettings, count: 1, mazeSize: 3 },
+        fixtures: { landscape },
+      };
+    }
     case 'landscape.terrain':
       return { input: { ...defaultLandscapeInput, seed, width: 180, terrainResolution: 48 }, fixtures: {} };
     case 'world.landscape-composer':
@@ -222,6 +236,7 @@ function makePreviewCase(builderId: string): PreviewCase {
           terrainResolution: 48,
           composition: {
             trails: { builderId: 'trail.network', settings: { ...defaultTrailSettings, trailCount: 2 } },
+            caves: { builderId: 'caves.network', settings: { ...defaultCaveSettings, count: 1, mazeSize: 3 } },
             boats: {
               builderId: 'placement.river-boats',
               settings: { ...defaultBoatPlacementSettings, boatCount: 1 },
@@ -605,6 +620,7 @@ function buildPreview(rawText = editor.value, previewCase = makePreviewCase(sele
     );
     let displayRoot: THREE.Object3D = output;
     if (
+      output.metadata.objectType !== 'cave' &&
       previewCase.fixtures.landscape &&
       (output === previewCase.fixtures.landscape ||
         output.parent === previewCase.fixtures.landscape ||

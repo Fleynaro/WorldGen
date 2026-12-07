@@ -7,6 +7,7 @@ import { AnchorKind } from '../../core/world/anchor';
 import { schema } from '../../core/schema/schema';
 import { ForestBuilderInputSchema, type ForestBuilderInput } from './forest.schema';
 import { landscapeHeightAt, getTerrainData } from '../landscape/landscape.builder';
+import { nearCaveEntrance } from '../caves/cave-access';
 import { defaultTreeInput, TreePropertiesSchema, type TreeBuilderInput } from '../trees/conifer/tree.schema';
 import { ObjectKind as ObjectTypes } from '../../core/schema/common';
 
@@ -121,6 +122,7 @@ export const forestBuilder = defineBuilder<ForestBuilderInput, WorldObject>({
     const clearings = terrain.clearings;
     const forbidden = (x: number, z: number): boolean => {
       if (Math.max(Math.abs(x), Math.abs(z)) > width * 0.47) return true;
+      if (nearCaveEntrance(landscape, x, z, Math.max(3, input.clearingRadius))) return true;
       if (
         clearings.some(
           (clearing) => Math.hypot(x - clearing.x, z - clearing.z) < clearing.radius + input.clearingRadius,

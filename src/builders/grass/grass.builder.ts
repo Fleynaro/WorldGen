@@ -7,6 +7,7 @@ import { AnchorKind } from '../../core/world/anchor';
 import { schema } from '../../core/schema/schema';
 import { GrassBuilderInputSchema, type GrassBuilderInput } from './grass.schema';
 import { landscapeHeightAt, getTerrainData } from '../landscape/landscape.builder';
+import { nearCaveEntrance } from '../caves/cave-access';
 
 const GrassPropertiesSchema = schema.object(
   {
@@ -114,6 +115,7 @@ export const grassBuilder = defineBuilder<GrassBuilderInput, WorldObject>({
       candidateAttempts++;
       const x = random.range(-width * 0.48, width * 0.48);
       const z = random.range(-width * 0.48, width * 0.48);
+      if (nearCaveEntrance(landscape, x, z, input.clumpSize + 1)) continue;
       const y = landscapeHeightAt(landscape, x, z);
       if (
         data.rivers.some((river) =>

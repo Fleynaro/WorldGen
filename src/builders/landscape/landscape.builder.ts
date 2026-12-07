@@ -14,6 +14,7 @@ import { HousePlacementConfigurationSchema } from '../house-placement/house-plac
 import { BoatPlacementSettingsSchema } from '../boats/placement/boat-placement.schema';
 import { CitySettingsSchema } from '../city/city.schema';
 import { LandscapeProfileSchema } from '../../world/world-profile';
+import { CaveSettingsSchema } from '../caves/cave.schema';
 
 const compositionSchema = schema.object(
   {
@@ -107,6 +108,25 @@ const compositionSchema = schema.object(
           ),
         },
         'Nested house-placement builder selection and input schema.',
+      ),
+    ),
+    caves: schema.optional(
+      'Caves',
+      'Create underground networks after surface paths and buildings, before vegetation placement.',
+      schema.object(
+        {
+          builderId: schema.field(
+            'Cave builder',
+            'Registered implementation that generates caves in the terrain.',
+            schema.builderReference({
+              description: 'An underground cave network builder.',
+              builderType: BuilderKind.Landscape,
+              outputType: ObjectKind.Cave,
+            }),
+          ),
+          settings: schema.field('Cave settings', 'Parameters for underground topology and ruins.', CaveSettingsSchema),
+        },
+        'Optional underground cave composition.',
       ),
     ),
     forest: schema.optional(
@@ -699,7 +719,7 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
     id: 'world.landscape-composer',
     name: 'World landscape composer',
     description:
-      'Builds terrain and resolves optional trails, houses, forest, and grass through the runtime registry.',
+      'Builds terrain and resolves optional trails, houses, caves, forest, and grass through the runtime registry.',
     builderType: BuilderKind.Landscape,
     outputType: ObjectKind.Landscape,
     inputSchema: LandscapeComposerInputSchema,
@@ -744,6 +764,14 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
           outputType: ObjectKind.House,
         });
         builder.build({ landscape, seed: input.seed, ...features.houses.settings }, context.child('houses'));
+      }
+      if (features.caves?.settings.enabled) {
+        const builder = registry.resolve({
+          id: features.caves.builderId,
+          builderType: BuilderKind.Landscape,
+          outputType: ObjectKind.Cave,
+        });
+        builder.build({ landscape, seed: input.seed, ...features.caves.settings }, context.child('caves'));
       }
       if (features.forest?.settings.enabled) {
         const builder = registry.resolve({

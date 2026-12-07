@@ -817,3 +817,44 @@ Create a starship in the same vector-based style as the chair, with ship-specifi
 ### Verification
 
 Source inspection and GitHub integration only. Local git access fails DNS resolution and pnpm is unavailable. Build, formatting, unit tests, Chromium visual suite and screenshot capture have not been executed.
+
+
+## Woodland cave networks and dungeon ruins
+
+### Request
+
+Add normal procedural caves and dungeons to terrain with rivers, with Minecraft-like internal labyrinths. Create the needed builders, enable caves in Woodland Retreat, and design the feature carefully.
+
+### Changes
+
+- Added a deterministic connected underground graph, sparse volumetric rasterizer, unified smoothed rock shell, and real terrain shaft openings.
+- Registered cave and dungeon builders with typed settings, graph metadata, chamber and entrance anchors, and a relic altar anchor.
+- Integrated safe entrance placement after trails/houses, vegetation exclusions, Woodland Retreat controls and underground flight with collision and lighting.
+- Added Builder Lab fixtures, algorithm/integration tests, and architecture documentation.
+
+### Files
+
+- [src/core/schema/common.ts](../src/core/schema/common.ts)
+- [src/core/builders/register-default-builders.ts](../src/core/builders/register-default-builders.ts)
+- [src/builders/landscape/landscape.builder.ts](../src/builders/landscape/landscape.builder.ts)
+- [src/world/default-world.ts](../src/world/default-world.ts)
+- [src/builders/forest/forest.builder.ts](../src/builders/forest/forest.builder.ts)
+- [src/builders/grass/grass.builder.ts](../src/builders/grass/grass.builder.ts)
+- [src/viewport/flight-controller.ts](../src/viewport/flight-controller.ts)
+- [src/main.ts](../src/main.ts)
+- [index.html](../index.html)
+- [src/builder-lab.ts](../src/builder-lab.ts)
+- [src/builders/caves/cave.schema.ts](../src/builders/caves/cave.schema.ts)
+- [src/builders/caves/cave-plan.ts](../src/builders/caves/cave-plan.ts)
+- [src/builders/caves/cave-mesh.ts](../src/builders/caves/cave-mesh.ts)
+- [src/builders/caves/dungeon.builder.ts](../src/builders/caves/dungeon.builder.ts)
+- [src/builders/caves/cave-access.ts](../src/builders/caves/cave-access.ts)
+- [src/builders/caves/cave-network.builder.ts](../src/builders/caves/cave-network.builder.ts)
+- [src/builders/caves/README.md](../src/builders/caves/README.md)
+- [tests/unit/cave-generation.test.ts](../tests/unit/cave-generation.test.ts)
+- [docs/architecture-plan.md](../docs/architecture-plan.md)
+- [docs/change-history.md](../docs/change-history.md)
+
+### Verification
+
+Source inspection and GitHub integration. Local GitHub DNS access is unavailable and pnpm is not installed; the production build, formatting, Vitest and Chromium visual suite have not been run in this environment. No screenshots were generated.

@@ -1,4 +1,6 @@
 import { BuilderRegistry } from './builder-registry';
+import { caveBuilder } from '../../builders/caves/cave-network.builder';
+import { dungeonBuilder } from '../../builders/caves/dungeon.builder';
 import { landscapeBuilder, landscapeComposerBuilder } from '../../builders/landscape/landscape.builder';
 import { trailBuilder } from '../../builders/trails/trail.builder';
 import { forestBuilder } from '../../builders/forest/forest.builder';
@@ -44,6 +46,8 @@ export function createDefaultBuilderRegistry(): BuilderRegistry {
   const registry = new BuilderRegistry();
   registry.register(landscapeBuilder);
   registry.register(landscapeComposerBuilder);
+  registry.register(caveBuilder);
+  registry.register(dungeonBuilder);
   registry.register(trailBuilder);
   registry.register(bridgeBuilder);
   registry.register(horseCartBuilder);
