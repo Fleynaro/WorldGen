@@ -13,7 +13,7 @@ import { GrassSettingsSchema } from '../grass/grass.schema';
 import { HousePlacementConfigurationSchema } from '../house-placement/house-placement.schema';
 import { BoatPlacementSettingsSchema } from '../boats/placement/boat-placement.schema';
 import { CitySettingsSchema } from '../city/city.schema';
-import { WorldProfileSchema } from '../../world/world-profile';
+import { LandscapeProfileSchema } from '../../world/world-profile';
 
 const compositionSchema = schema.object(
   {
@@ -187,7 +187,7 @@ export const LandscapeComposerInputSchema = LandscapeInputSchema.extend(
     profile: schema.field(
       'World profile',
       'Select a meadow, woodland retreat, small town, or city world recipe.',
-      WorldProfileSchema,
+      LandscapeProfileSchema,
     ),
     composition: schema.field(
       'World composition',

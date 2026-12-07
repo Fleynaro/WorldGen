@@ -8,6 +8,7 @@ import { createRenderer } from './viewport/create-renderer';
 import { FlightController, type FlightState } from './viewport/flight-controller';
 import { SelectionController } from './viewport/selection-controller';
 import { renderObjectInspector, renderWorldOverview, type InspectorElements } from './ui/inspector';
+import { defaultStarWarsSpaceInput } from './builders/space/scene/star-wars.schema';
 import { createDefaultWorldInput } from './world/default-world';
 import type { WorldProfile } from './world/world-profile';
 import { landscapeHeightAt } from './builders/landscape/landscape.builder';
@@ -34,6 +35,10 @@ const worldProfileSelect = get<HTMLSelectElement>('#worldProfileSelect');
 const profileDescription = get<HTMLElement>('#profileDescription');
 const natureSettings = get<HTMLElement>('#natureSettings');
 const citySettings = get<HTMLElement>('#citySettings');
+const spaceSettings = get<HTMLElement>('#spaceSettings');
+const endorRadius = get<HTMLInputElement>('#endorRadius');
+const stationRadius = get<HTMLInputElement>('#stationRadius');
+const shipLength = get<HTMLInputElement>('#shipLength');
 const forestCountInput = get<HTMLInputElement>('#forestCount');
 const houseCountInput = get<HTMLInputElement>('#houseCount');
 const trailCountInput = get<HTMLInputElement>('#trailCount');
@@ -180,6 +185,12 @@ function regenerate(): void {
       rootLogger.info({ seed }, 'Starting world generation');
       seedInput.value = String(seed);
       const profile = worldProfileSelect.value as WorldProfile;
+      let nextWorld: WorldObject;
+      if (profile === 'star-wars-space') {
+        nextWorld = registry.resolve({ id: 'world.star-wars-space', outputType: ObjectKind.SpaceScene }).build({
+          ...defaultStarWarsSpaceInput, seed, endorRadius: Number(endorRadius.value), stationRadius: Number(stationRadius.value), shipLength: Number(shipLength.value),
+        }, createBuildContext(seed, 'world', registry));
+      } else {
       const defaults = createDefaultWorldInput(
         seed,
         seasonSelect.value as LandscapeComposerInput['season'],
@@ -239,7 +250,7 @@ function regenerate(): void {
         composition,
       };
       const builder = registry.resolve({ id: 'world.landscape-composer', outputType: ObjectKind.Landscape });
-      const nextWorld = builder.build(input, createBuildContext(seed, 'world', registry));
+      nextWorld = builder.build(input, createBuildContext(seed, 'world', registry));
       nextWorld.add(
         skyBuilder.build({ ...defaultSkyInput, seed }, createBuildContext(seed, 'environment-sky', registry)),
       );
@@ -249,6 +260,9 @@ function regenerate(): void {
           createBuildContext(seed, 'environment-clouds', registry),
         ),
       );
+      }
+      const wasSpace = activeWorld?.metadata.objectType === ObjectKind.SpaceScene;
+      const isSpace = nextWorld.metadata.objectType === ObjectKind.SpaceScene;
       if (activeWorld) {
         editor.scene.remove(activeWorld);
         disposeObjectTree(activeWorld);
@@ -256,6 +270,15 @@ function regenerate(): void {
       activeWorld = nextWorld;
       editor.setWorldRoot(activeWorld);
       editor.scene.add(activeWorld);
+      flight.setSpaceMode(isSpace);
+      if (isSpace) {
+        const pose = nextWorld.userData.presentationCamera as { position: [number, number, number]; target: [number, number, number] };
+        editor.camera.position.set(...pose.position);
+        editor.camera.lookAt(...pose.target);
+      } else if (wasSpace) {
+        editor.camera.position.set(28, 88, 142);
+        editor.camera.lookAt(0, 0, 0);
+      }
       buildStatus.textContent = 'WORLD READY';
       rootLogger.info({ seed, objectCount: countWorldObjects(activeWorld) }, 'World generation completed');
       objectCounter.textContent = `${countWorldObjects(activeWorld)} OBJECTS`;
@@ -300,6 +323,12 @@ function toggleFlight(): void {
     return;
   }
   if (!activeWorld) return;
+  // Enter free flight from the current orbital camera instead of teleporting to a ground origin.
+  if (activeWorld.metadata.objectType === ObjectKind.SpaceScene) {
+    const position = editor.camera.position.clone();
+    flight.enter(position, position.clone().add(editor.camera.getWorldDirection(new THREE.Vector3())));
+    return;
+  }
   let house: WorldObject | undefined;
   activeWorld.traverse((object) => {
     if (
@@ -412,13 +441,20 @@ roadComplexityInput.addEventListener('input', () =>
   syncRangeOutput(roadComplexityInput, '#roadComplexityValue'),
 );
 
+for (const input of [endorRadius, stationRadius, shipLength]) {
+  input.addEventListener('input', () => syncRangeOutput(input, '#' + input.id + 'Value'));
+}
+
 function updateProfileControls(profile: WorldProfile): void {
   natureSettings.hidden = profile !== 'woodland-retreat';
+  spaceSettings.hidden = profile !== 'star-wars-space';
+  seasonSelect.disabled = profile === 'star-wars-space';
   citySettings.hidden = profile !== 'small-town' && profile !== 'city';
   const descriptions: Record<WorldProfile, string> = {
     'open-meadow': 'A quiet open landscape with gentle terrain and broad grassy clearings.',
     'woodland-retreat': 'A quiet landscape with winding trails, cottages, grass, and forest.',
     'small-town': 'A compact, low-rise town with curving streets, homes, shops, and civic places.',
+    'star-wars-space': 'A cinematic orbital encounter with Endor, the Death Star and an Imperial Star Destroyer.',
     city: 'A layered metropolitan skyline with rings, boulevards, interchanges, bridges, and varied districts.',
   };
   profileDescription.textContent = descriptions[profile];
@@ -462,7 +498,7 @@ function animate(timestamp: number): void {
   requestAnimationFrame(animate);
   frameTimer.update(timestamp);
   const delta = Math.min(frameTimer.getDelta(), 0.05);
-  flight.update(delta, (x, z) => (activeWorld ? landscapeHeightAt(activeWorld, x, z) : undefined));
+  flight.update(delta, (x, z) => (activeWorld?.metadata.objectType === ObjectKind.Landscape ? landscapeHeightAt(activeWorld, x, z) : undefined));
   if (!document.querySelector('dialog[open]')) editor.render(delta);
 }
 requestAnimationFrame(animate);

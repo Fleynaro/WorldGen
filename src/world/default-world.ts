@@ -7,12 +7,12 @@ import { defaultBoatPlacementSettings } from '../builders/boats/placement/boat-p
 import { defaultTrailSettings } from '../builders/trails/trail.schema';
 import { defaultHousePlacementSettings } from '../builders/house-placement/house-placement.schema';
 import { defaultCitySettings } from '../builders/city/city.schema';
-import type { WorldProfile } from './world-profile';
+import type { LandscapeProfile } from './world-profile';
 
 export function createDefaultWorldInput(
   seed: number,
   season: LandscapeComposerInput['season'] = 'summer',
-  profile: WorldProfile = 'woodland-retreat',
+  profile: LandscapeProfile = 'woodland-retreat',
 ): LandscapeComposerInput {
   const cityProfile = profile === 'small-town' || profile === 'city';
   const citySettings =

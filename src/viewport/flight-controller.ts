@@ -17,6 +17,11 @@ export class FlightController {
   private yaw = 0;
   private pitch = -0.1;
   private active = false;
+  private spaceMode = false;
+
+  setSpaceMode(enabled: boolean): void {
+    this.spaceMode = enabled;
+  }
   private pointerLocked = false;
   private onChange: (state: FlightState) => void = () => undefined;
 
@@ -85,13 +90,15 @@ export class FlightController {
     if (this.keys.has('ControlLeft') || this.keys.has('ControlRight') || this.keys.has('KeyQ'))
       this.desiredVelocity.y -= 1;
     const boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const maximumSpeed = boost ? 86 : 34;
+    const maximumSpeed = this.spaceMode ? (boost ? 450 : 85) : (boost ? 86 : 34);
     if (this.desiredVelocity.lengthSq() > 0) this.desiredVelocity.normalize().multiplyScalar(maximumSpeed);
     this.velocity.lerp(this.desiredVelocity, 1 - Math.exp(-3.5 * delta));
     if (this.desiredVelocity.lengthSq() === 0) this.velocity.multiplyScalar(Math.exp(-2.1 * delta));
     this.camera.position.addScaledVector(this.velocity, delta);
-    this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -440, 440);
-    this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -440, 440);
+    if (!this.spaceMode) {
+      this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -440, 440);
+      this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -440, 440);
+    }
     const groundHeight = terrainHeightAt(this.camera.position.x, this.camera.position.z);
     if (groundHeight !== undefined)
       this.camera.position.y = Math.max(this.camera.position.y, groundHeight + 2.5);

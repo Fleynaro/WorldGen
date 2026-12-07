@@ -32,6 +32,12 @@ import { horseCartBuilder } from '../../builders/carts/horse-drawn/cart.builder'
 import { cartPlacementBuilder } from '../../builders/carts/placement/cart-placement.builder';
 import { bridgeBuilder } from '../../builders/bridges/wooden/bridge.builder';
 
+import { starfieldBuilder } from '../../builders/space/starfield/starfield.builder';
+import { endorBuilder } from '../../builders/space/planets/endor/endor.builder';
+import { deathStarBuilder } from '../../builders/space/stations/death-star/death-star.builder';
+import { starDestroyerBuilder } from '../../builders/space/ships/star-destroyer/star-destroyer.builder';
+import { starWarsSpaceBuilder } from '../../builders/space/scene/star-wars.builder';
+
 export function createDefaultBuilderRegistry(): BuilderRegistry {
   const registry = new BuilderRegistry();
   registry.register(landscapeBuilder);
@@ -67,5 +73,10 @@ export function createDefaultBuilderRegistry(): BuilderRegistry {
   registry.register(chairBuilder);
   registry.register(bedBuilder);
   registry.register(cabinetBuilder);
+  registry.register(starfieldBuilder);
+  registry.register(endorBuilder);
+  registry.register(deathStarBuilder);
+  registry.register(starDestroyerBuilder);
+  registry.register(starWarsSpaceBuilder);
   return registry;
 }

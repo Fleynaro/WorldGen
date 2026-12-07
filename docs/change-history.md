@@ -678,3 +678,48 @@ Repair city generation: roads, bridges and buildings overlap badly in both city 
 
 - `pnpm build` passed. Vite emitted its existing advisory that the main JavaScript bundle exceeds 500 kB.
 - `pnpm format` and `pnpm format:check` passed.
+
+## 2026-12-07 — Star Wars orbital generation profile
+
+### Request
+
+Add a Star Wars generation profile set in space, featuring Endor, the Death Star and a Star Destroyer. Create independent builders and aim for realistic, complex-looking procedural objects.
+
+### Changes
+
+- Added five registered, schema-driven builders and procedural texture/geometry helpers.
+- Added profile selection, size controls, orbital camera, lighting and unrestricted flight; restored terrestrial settings when returning to a landscape.
+- Added builder-lab cases and presentation bounds that ignore the infinite starfield when framing finite objects.
+- No external assets or dependencies; cinematic distances are compressed.
+
+### Files
+
+- [src/core/schema/common.ts](../src/core/schema/common.ts)
+- [src/core/builders/register-default-builders.ts](../src/core/builders/register-default-builders.ts)
+- [src/world/world-profile.ts](../src/world/world-profile.ts)
+- [src/world/default-world.ts](../src/world/default-world.ts)
+- [src/builders/landscape/landscape.builder.ts](../src/builders/landscape/landscape.builder.ts)
+- [src/main.ts](../src/main.ts)
+- [src/viewport/create-renderer.ts](../src/viewport/create-renderer.ts)
+- [src/viewport/flight-controller.ts](../src/viewport/flight-controller.ts)
+- [src/viewport/selection-controller.ts](../src/viewport/selection-controller.ts)
+- [index.html](../index.html)
+- [src/builder-lab.ts](../src/builder-lab.ts)
+- [src/ui/model-gallery.ts](../src/ui/model-gallery.ts)
+- [src/builders/space/scene/star-wars.schema.ts](../src/builders/space/scene/star-wars.schema.ts)
+- [src/builders/space/scene/star-wars.builder.ts](../src/builders/space/scene/star-wars.builder.ts)
+- [src/core/world/presentation-bounds.ts](../src/core/world/presentation-bounds.ts)
+- [docs/space-profile-plan.md](../docs/space-profile-plan.md)
+- [src/builders/space/space-common.ts](../src/builders/space/space-common.ts)
+- [src/builders/space/starfield/starfield.builder.ts](../src/builders/space/starfield/starfield.builder.ts)
+- [src/builders/space/starfield/starfield.schema.ts](../src/builders/space/starfield/starfield.schema.ts)
+- [src/builders/space/planets/endor/endor.builder.ts](../src/builders/space/planets/endor/endor.builder.ts)
+- [src/builders/space/planets/endor/endor.schema.ts](../src/builders/space/planets/endor/endor.schema.ts)
+- [src/builders/space/stations/death-star/death-star.builder.ts](../src/builders/space/stations/death-star/death-star.builder.ts)
+- [src/builders/space/stations/death-star/death-star.schema.ts](../src/builders/space/stations/death-star/death-star.schema.ts)
+- [src/builders/space/ships/star-destroyer/star-destroyer.builder.ts](../src/builders/space/ships/star-destroyer/star-destroyer.builder.ts)
+- [src/builders/space/ships/star-destroyer/star-destroyer.schema.ts](../src/builders/space/ships/star-destroyer/star-destroyer.schema.ts)
+
+### Verification
+
+Source inspection only; local dependency installation and browser rendering are unavailable in this environment. Build, unit tests, formatting and screenshots have not yet been verified.

@@ -25,6 +25,11 @@ export const ObjectKind = {
   Rock: 'rock',
   Sky: 'sky',
   Clouds: 'clouds',
+  Starfield: 'starfield',
+  Planet: 'planet',
+  SpaceStation: 'space-station',
+  Spacecraft: 'spacecraft',
+  SpaceScene: 'space-scene',
   Custom: 'custom',
 } as const;
 export type ObjectKind = (typeof ObjectKind)[keyof typeof ObjectKind];
@@ -54,6 +59,11 @@ export const ObjectKindSchema = schema.enum(
     'rock',
     'sky',
     'clouds',
+    'starfield',
+    'planet',
+    'space-station',
+    'spacecraft',
+    'space-scene',
     'custom',
   ] as const,
   'Known generated world object types.',

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { WorldObject } from '../core/world/world-object';
+import { ObjectKind } from '../core/schema/common';
 
 export type WorldRenderer = {
   readonly scene: THREE.Scene;
@@ -26,7 +28,8 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
 
-  scene.add(new THREE.HemisphereLight('#f1f5ef', '#687760', 2.6));
+  const ambient = new THREE.HemisphereLight('#f1f5ef', '#687760', 2.6);
+  scene.add(ambient);
   const sunlight = new THREE.DirectionalLight('#fff3dc', 3.6);
   sunlight.position.set(-145, 175, 120);
   sunlight.castShadow = true;
@@ -56,6 +59,18 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
     camera,
     renderer,
     setWorldRoot(root) {
+      // Orbital scenes use a directional sun and very little ambient fill, without terrestrial fog.
+      const space = root instanceof WorldObject && root.metadata.objectType === ObjectKind.SpaceScene;
+      scene.background = new THREE.Color(space ? '#010308' : '#bed0ca');
+      scene.fog = space ? null : new THREE.FogExp2('#bed0ca', 0.0017);
+      ambient.intensity = space ? 0.28 : 2.6;
+      ambient.color.set(space ? '#b8d4ff' : '#f1f5ef');
+      ambient.groundColor.set(space ? '#253655' : '#687760');
+      sunlight.intensity = space ? 3.2 : 3.6;
+      sunlight.castShadow = !space;
+      sunlight.position.set(-145, 175, 120);
+      camera.far = space ? 12000 : 1400;
+      camera.updateProjectionMatrix();
       skyParent = root?.getObjectByName('world:sky-dome')?.parent ?? undefined;
       driftingObjects = [];
       root?.traverse((object) => {

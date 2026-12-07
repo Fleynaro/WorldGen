@@ -32,7 +32,7 @@ export class SelectionController {
     );
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hits = this.raycaster.intersectObject(this.currentWorld, true);
-    const hit = hits.find((entry) => !entry.object.userData.isAnchorDebug);
+    const hit = hits.find((entry) => !entry.object.userData.isAnchorDebug && !entry.object.userData.isSpaceBackdrop);
     if (!hit) return undefined;
     const instanceIds = hit.object.userData.treeObjectIds as string[] | undefined;
     if (hit.instanceId !== undefined && instanceIds?.[hit.instanceId]) {

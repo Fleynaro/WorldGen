@@ -1,4 +1,5 @@
 ﻿import * as THREE from 'three';
+import { presentationBounds } from '../core/world/presentation-bounds';
 import { WorldObject } from '../core/world/world-object';
 import type { BuilderDefinition, BuilderRegistry } from '../core/builders/builder-registry';
 import { createBuildContext } from '../core/builders/build-context';
@@ -276,7 +277,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
     );
     const root = output;
     root.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(root);
+    const bounds = presentationBounds(root);
     if (bounds.isEmpty()) throw new Error(`Builder ${entry.builder.id} produced no visible geometry.`);
     const center = bounds.getCenter(new THREE.Vector3());
     root.position.sub(center);
@@ -290,7 +291,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
       scene.remove(entry.root);
     }
     entry.root = buildPreview(entry, input);
-    const bounds = new THREE.Box3().setFromObject(entry.root);
+    const bounds = presentationBounds(entry.root);
     entry.bounds = bounds.getBoundingSphere(new THREE.Sphere());
     scene.add(entry.root);
     applyWireframe(entry.root, lightingMode === 'wireframe');

@@ -34,6 +34,12 @@ import { defaultCityBuildingSettings } from './builders/city/placement/buildings
 import { defaultInputForArchitecture } from './builders/city/buildings/building-common';
 import { defaultCityStreetscapeInput } from './builders/city/streetscape/streetscape.schema';
 import { defaultBridgeInput } from './builders/bridges/wooden/bridge.schema';
+import { defaultStarfieldInput } from './builders/space/starfield/starfield.schema';
+import { defaultEndorInput } from './builders/space/planets/endor/endor.schema';
+import { defaultDeathStarInput } from './builders/space/stations/death-star/death-star.schema';
+import { defaultStarDestroyerInput } from './builders/space/ships/star-destroyer/star-destroyer.schema';
+import { defaultStarWarsSpaceInput } from './builders/space/scene/star-wars.schema';
+import { presentationBounds } from './core/world/presentation-bounds';
 import { rootLogger } from './core/logging/logger';
 
 type PreviewFixtureName = 'landscape' | 'house' | 'roads' | 'trails';
@@ -186,6 +192,16 @@ function createBaseHouse(seed = sampleSeed): WorldObject {
 function makePreviewCase(builderId: string): PreviewCase {
   const seed = sampleSeed;
   switch (builderId) {
+    case 'space.starfield':
+      return { input: { ...defaultStarfieldInput, seed }, fixtures: {} };
+    case 'space.planet.endor':
+      return { input: { ...defaultEndorInput, seed }, fixtures: {} };
+    case 'space.station.death-star':
+      return { input: { ...defaultDeathStarInput, seed }, fixtures: {} };
+    case 'space.ship.star-destroyer':
+      return { input: { ...defaultStarDestroyerInput, seed }, fixtures: {} };
+    case 'world.star-wars-space':
+      return { input: { ...defaultStarWarsSpaceInput, seed }, fixtures: {} };
     case 'landscape.terrain':
       return { input: { ...defaultLandscapeInput, seed, width: 180, terrainResolution: 48 }, fixtures: {} };
     case 'world.landscape-composer':
@@ -480,13 +496,15 @@ function showParameters(values: unknown): void {
 
 function frameObject(object: THREE.Object3D): void {
   object.updateWorldMatrix(true, true);
-  lastBounds = new THREE.Box3().setFromObject(object);
+  lastBounds = presentationBounds(object);
   if (lastBounds.isEmpty())
     lastBounds.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(12, 8, 12));
   const size = lastBounds.getSize(new THREE.Vector3());
   const center = lastBounds.getCenter(new THREE.Vector3());
   const radius = Math.max(size.length() / 2, 1);
   const isSky = object instanceof WorldObject && object.metadata.objectType === ObjectKind.Sky;
+  const isSpace = object instanceof WorldObject && [ObjectKind.Starfield, ObjectKind.Planet, ObjectKind.SpaceStation, ObjectKind.Spacecraft, ObjectKind.SpaceScene].some((kind) => kind === object.metadata.objectType);
+  renderer.setClearColor(isSpace ? '#03060d' : '#ccd4c7', 1);
   const distance = isSky ? 28 : (radius / Math.sin(THREE.MathUtils.degToRad(19))) * 1.05;
   const target = isSky ? new THREE.Vector3() : center;
   const clipDistance = isSky ? 1200 : Math.max(distance * 10, 500);
@@ -513,6 +531,7 @@ function frameObject(object: THREE.Object3D): void {
     material.opacity = 0.26;
   });
   grid.position.y = lastBounds.min.y;
+  grid.visible = !isSpace;
   scene.add(grid);
 }
 
