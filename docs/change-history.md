@@ -722,4 +722,11 @@ Add a Star Wars generation profile set in space, featuring Endor, the Death Star
 
 ### Verification
 
+Added unit tests for profile contracts, deterministic noise, station recesses and registered scene composition, and a browser test for switching profiles. Shared GPU resource disposal now includes shader uniform textures.
+
+- [Unit tests](../tests/unit/space-profile.test.ts)
+- [Browser test](../tests/space-profile.spec.ts)
+- [GPU resource disposal](../src/core/world/dispose-render-resources.ts)
+- [Anchor types](../src/core/world/anchor.ts)
+
 Source inspection only; local dependency installation and browser rendering are unavailable in this environment. Build, unit tests, formatting and screenshots have not yet been verified.

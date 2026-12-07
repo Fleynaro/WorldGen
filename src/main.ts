@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { disposeRenderResources } from './core/world/dispose-render-resources';
 import { ObjectKind } from './core/schema/common';
 import { createBuildContext } from './core/builders/build-context';
 import { createDefaultBuilderRegistry } from './core/builders/register-default-builders';
@@ -191,75 +192,75 @@ function regenerate(): void {
           ...defaultStarWarsSpaceInput, seed, endorRadius: Number(endorRadius.value), stationRadius: Number(stationRadius.value), shipLength: Number(shipLength.value),
         }, createBuildContext(seed, 'world', registry));
       } else {
-      const defaults = createDefaultWorldInput(
-        seed,
-        seasonSelect.value as LandscapeComposerInput['season'],
-        profile,
-      );
-      const composition = {
-        ...defaults.composition,
-        ...(defaults.composition.trails
-          ? {
-              trails: {
-                ...defaults.composition.trails,
-                settings: {
-                  ...defaults.composition.trails.settings,
-                  trailCount: Number(trailCountInput.value),
+        const defaults = createDefaultWorldInput(
+          seed,
+          seasonSelect.value as LandscapeComposerInput['season'],
+          profile,
+        );
+        const composition = {
+          ...defaults.composition,
+          ...(defaults.composition.trails
+            ? {
+                trails: {
+                  ...defaults.composition.trails,
+                  settings: {
+                    ...defaults.composition.trails.settings,
+                    trailCount: Number(trailCountInput.value),
+                  },
                 },
-              },
-            }
-          : {}),
-        ...(defaults.composition.houses
-          ? {
-              houses: {
-                ...defaults.composition.houses,
-                settings: {
-                  ...defaults.composition.houses.settings,
-                  houseCount: Number(houseCountInput.value),
+              }
+            : {}),
+          ...(defaults.composition.houses
+            ? {
+                houses: {
+                  ...defaults.composition.houses,
+                  settings: {
+                    ...defaults.composition.houses.settings,
+                    houseCount: Number(houseCountInput.value),
+                  },
                 },
-              },
-            }
-          : {}),
-        ...(defaults.composition.forest
-          ? {
-              forest: {
-                ...defaults.composition.forest,
-                settings: {
-                  ...defaults.composition.forest.settings,
-                  treeCount: Number(forestCountInput.value),
+              }
+            : {}),
+          ...(defaults.composition.forest
+            ? {
+                forest: {
+                  ...defaults.composition.forest,
+                  settings: {
+                    ...defaults.composition.forest.settings,
+                    treeCount: Number(forestCountInput.value),
+                  },
                 },
-              },
-            }
-          : {}),
-        ...(defaults.composition.city
-          ? {
-              city: {
-                ...defaults.composition.city,
-                settings: {
-                  ...defaults.composition.city.settings,
-                  footprint: Number(cityFootprintInput.value),
-                  buildingDensity: Number(cityDensityInput.value),
-                  roadComplexity: Number(roadComplexityInput.value),
+              }
+            : {}),
+          ...(defaults.composition.city
+            ? {
+                city: {
+                  ...defaults.composition.city,
+                  settings: {
+                    ...defaults.composition.city.settings,
+                    footprint: Number(cityFootprintInput.value),
+                    buildingDensity: Number(cityDensityInput.value),
+                    roadComplexity: Number(roadComplexityInput.value),
+                  },
                 },
-              },
-            }
-          : {}),
-      };
-      const input: LandscapeComposerInput = {
-        ...defaults,
-        composition,
-      };
-      const builder = registry.resolve({ id: 'world.landscape-composer', outputType: ObjectKind.Landscape });
-      nextWorld = builder.build(input, createBuildContext(seed, 'world', registry));
-      nextWorld.add(
-        skyBuilder.build({ ...defaultSkyInput, seed }, createBuildContext(seed, 'environment-sky', registry)),
-      );
-      nextWorld.add(
-        cloudsBuilder.build(
-          { ...defaultCloudsInput, seed: seed + defaultCloudsInput.seed },
-          createBuildContext(seed, 'environment-clouds', registry),
-        ),
-      );
+              }
+            : {}),
+        };
+        const input: LandscapeComposerInput = {
+          ...defaults,
+          composition,
+        };
+        const builder = registry.resolve({ id: 'world.landscape-composer', outputType: ObjectKind.Landscape });
+        nextWorld = builder.build(input, createBuildContext(seed, 'world', registry));
+        nextWorld.add(
+          skyBuilder.build({ ...defaultSkyInput, seed }, createBuildContext(seed, 'environment-sky', registry)),
+        );
+        nextWorld.add(
+          cloudsBuilder.build(
+            { ...defaultCloudsInput, seed: seed + defaultCloudsInput.seed },
+            createBuildContext(seed, 'environment-clouds', registry),
+          ),
+        );
       }
       const wasSpace = activeWorld?.metadata.objectType === ObjectKind.SpaceScene;
       const isSpace = nextWorld.metadata.objectType === ObjectKind.SpaceScene;
@@ -297,24 +298,7 @@ function regenerate(): void {
 }
 
 function disposeObjectTree(root: THREE.Object3D): void {
-  const geometries = new Set<THREE.BufferGeometry>();
-  const materials = new Set<THREE.Material>();
-  const textures = new Set<THREE.Texture>();
-  root.traverse((child) => {
-    if (child instanceof THREE.Mesh) {
-      geometries.add(child.geometry);
-      const used = Array.isArray(child.material) ? child.material : [child.material];
-      used.forEach((material) => materials.add(material));
-    }
-  });
-  geometries.forEach((geometry) => geometry.dispose());
-  materials.forEach((material) => {
-    Object.values(material).forEach((value) => {
-      if (value instanceof THREE.Texture) textures.add(value);
-    });
-    material.dispose();
-  });
-  textures.forEach((texture) => texture.dispose());
+  disposeRenderResources(root);
 }
 
 function toggleFlight(): void {

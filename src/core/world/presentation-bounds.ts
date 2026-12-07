@@ -3,6 +3,9 @@ import * as THREE from 'three';
 /** Infinite backdrops are renderable but must not enlarge the framing bounds of finite models. */
 export function presentationBounds(root: THREE.Object3D): THREE.Box3 {
   root.updateWorldMatrix(true, true);
+  let hasBackdrop = false;
+  root.traverse((node) => { if (node.userData.isSpaceBackdrop) hasBackdrop = true; });
+  if (!hasBackdrop) return new THREE.Box3().setFromObject(root);
   const result = new THREE.Box3();
   root.traverse((node) => {
     if (!(node instanceof THREE.Mesh) || node.userData.isSpaceBackdrop) return;

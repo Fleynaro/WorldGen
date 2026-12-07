@@ -1,4 +1,5 @@
 ﻿import * as THREE from 'three';
+import { disposeRenderResources } from '../core/world/dispose-render-resources';
 import { presentationBounds } from '../core/world/presentation-bounds';
 import { WorldObject } from '../core/world/world-object';
 import type { BuilderDefinition, BuilderRegistry } from '../core/builders/builder-registry';
@@ -312,16 +313,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
   const disposeObject = (object: THREE.Object3D | undefined): void => {
     if (!object) return;
     scene.remove(object);
-    const geometries = new Set<THREE.BufferGeometry>();
-    const materials = new Set<THREE.Material>();
-    object.traverse((node) => {
-      if (!(node instanceof THREE.Mesh)) return;
-      geometries.add(node.geometry);
-      for (const material of Array.isArray(node.material) ? node.material : [node.material])
-        materials.add(material);
-    });
-    geometries.forEach((geometry) => geometry.dispose());
-    materials.forEach((material) => material.dispose());
+    disposeRenderResources(object);
   };
 
   const setLighting = (mode: LightingMode): void => {

@@ -37,7 +37,8 @@ function panelTexture(seed: number): { color: THREE.DataTexture; bump: THREE.Dat
     while (row < rows - 1 && v >= rowEnds[row]!) row++;
     const bottom = row === 0 ? 0 : rowEnds[row - 1]!;
     const t = (v - bottom) / (rowEnds[row]! - bottom);
-    const columns = Math.max(8, Math.round(160 * Math.sin(Math.PI * (y + 0.5) / h)));
+    const latitude = (bottom + rowEnds[row]!) / (2 * rowEnd);
+    const columns = Math.max(8, Math.round(160 * Math.sin(Math.PI * latitude)));
     for (let x = 0; x < w; x++) {
       const u = x / w * columns + (row % 2) * 0.5;
       const cell = Math.floor(u) % columns;

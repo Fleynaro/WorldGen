@@ -16,6 +16,7 @@ export const AnchorKind = {
   Window: 'window',
   Wall: 'wall',
   Portal: 'portal',
+  SpaceReference: 'space-reference',
 } as const;
 export type AnchorKind = (typeof AnchorKind)[keyof typeof AnchorKind];
 export const AnchorKindValues = [
@@ -33,6 +34,7 @@ export const AnchorKindValues = [
   'window',
   'wall',
   'portal',
+  'space-reference',
 ] as const;
 export const AnchorKindSchema = schema.enum(AnchorKindValues, 'Known spatial anchor types.');
 

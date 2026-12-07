@@ -15,7 +15,7 @@ function wedge(length: number, halfBeam: number, edge: number, ridge: number, un
   const triangles = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 0, 4, 7, 0, 7, 3,
     1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6];
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(triangles.flatMap((index) => p[index]!), 3));
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(triangles.flatMap((_, index) => p[triangles[index - index % 3 + (2 - index % 3)]!]!), 3));
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -39,7 +39,7 @@ export const starDestroyerBuilder = defineBuilder<StarDestroyerInput, import('..
     const edge = l * 0.023, ridge = l * 0.073, underside = l * 0.052;
     const world = spaceObject(context, input.seed, 'space.ship.star-destroyer', ObjectKind.Spacecraft, 'Imperial Star Destroyer', 'Imperial-class capital ship with layered armor and a seven-engine drive cluster.', l);
     const random = createRandom(input.seed);
-    const armor = new THREE.MeshStandardMaterial({ color: '#aeb7c1', metalness: 0.28, roughness: 0.68, side: THREE.DoubleSide });
+    const armor = new THREE.MeshStandardMaterial({ color: '#aeb7c1', metalness: 0.28, roughness: 0.68 });
     const plate = new THREE.MeshStandardMaterial({ color: '#d1d5da', metalness: 0.26, roughness: 0.77 });
     const dark = new THREE.MeshStandardMaterial({ color: '#424c58', metalness: 0.32, roughness: 0.65 });
     const machinery = new THREE.MeshStandardMaterial({ color: '#687581', metalness: 0.35, roughness: 0.62 });
@@ -62,9 +62,7 @@ export const starDestroyerBuilder = defineBuilder<StarDestroyerInput, import('..
     const panelRows = Math.round(85 * detail) + 12;
     for (const side of [-1, 1]) for (const face of [-1, 1]) {
       const h = face === 1 ? ridge : underside;
-      const normal = new THREE.Vector3(side * (h - edge) / halfBeam, face, -face * (h - edge) / l).normalize();
-      // For the underside, rotate the plate normal downward and retain its long axis along the hull.
-      normal.z = -(h - edge) / l;
+      const normal = new THREE.Vector3(side * (h - edge) / halfBeam, face, -(h - edge) / l).normalize();
       rotation.setFromUnitVectors(vertical, normal);
       for (let row = 2; row < panelRows; row++) {
         const t = row / panelRows;

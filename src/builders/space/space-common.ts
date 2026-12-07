@@ -22,7 +22,7 @@ export function spaceObject(context: BuildContext, seed: number, builderId: stri
 
 /** A point anchor is in object-local coordinates, not baked into a scene composition. */
 export function pointAnchor(owner: WorldObject, key: string, name: string, description: string, position: [number, number, number], tags: string[]): void {
-  owner.addAnchor({ id: owner.metadata.id + ':' + key, name, description, type: AnchorKind.Portal,
+  owner.addAnchor({ id: owner.metadata.id + ':' + key, name, description, type: AnchorKind.SpaceReference,
     position, shape: { kind: 'point' }, visible: false, tags });
 }
 
