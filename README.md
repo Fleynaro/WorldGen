@@ -11,6 +11,10 @@ pnpm dev
 
 Open the local Vite URL shown in the terminal. Create a production build with `pnpm build` and serve it with `pnpm preview`.
 
+## Generation logs
+
+The local `.env` file sets `VITE_LOG_LEVEL=debug` by default. Supported levels are `debug`, `info`, `warn`, `error`, and `fatal`; setting a higher threshold reduces the captured detail. Open **Show Logs** in the editor to search entries, filter by severity, inspect structured data, or copy the full log as JSON Lines. Each app session clears the previous file before writing new entries. During `pnpm dev` and `pnpm preview`, log batches are appended to the ignored `logs/worldgen.log` file. The in-app viewer also retains up to 10,000 entries in browser memory. Static hosting without the Vite log collector still supports the in-memory viewer and copy action.
+
 ## Editor controls
 
 - Change the seed, season, forest density, house count, or trail count, then select **Regenerate**.

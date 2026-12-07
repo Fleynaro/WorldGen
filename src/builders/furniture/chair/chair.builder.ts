@@ -77,6 +77,15 @@ export const chairBuilder = defineBuilder<ChairBuilderInput, WorldObject>({
       visible: false,
       tags: ['furniture', 'seat', 'placement'],
     });
+    context.logger.debug(
+      {
+        dimensions: { width: input.width, depth: input.depth, height: input.height },
+        components: { legs: 4, seat: 1, back: 1 },
+        seatAnchorVisible: false,
+        seatAnchorHeight: legHeight + 0.1,
+      },
+      'Chair frame and hidden seat-placement anchor created',
+    );
     return chair;
   },
 });

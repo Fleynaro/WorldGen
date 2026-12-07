@@ -71,6 +71,7 @@ export const boatPlacementBuilder = defineBuilder<BoatPlacementBuilderInput, Wor
     );
     const placed: { x: number; z: number }[] = [];
     let candidateCursor = 0;
+    let rejectedSpacing = 0;
     while (placed.length < input.boatCount && candidateCursor < candidates.length * 2) {
       const candidate =
         candidates.length > 0
@@ -80,14 +81,16 @@ export const boatPlacementBuilder = defineBuilder<BoatPlacementBuilderInput, Wor
             ]
           : undefined;
       candidateCursor++;
+      if (!candidate) continue;
       if (
-        !candidate ||
         placed.some(
           (position) =>
             Math.hypot(position.x - candidate.point.x, position.z - candidate.point.z) < input.minimumSpacing,
         )
-      )
+      ) {
+        rejectedSpacing++;
         continue;
+      }
       const route = candidate.river.points;
       const previous = route[candidate.pointIndex - 1]!;
       const next = route[candidate.pointIndex + 1]!;
@@ -112,6 +115,30 @@ export const boatPlacementBuilder = defineBuilder<BoatPlacementBuilderInput, Wor
         tags: ['river', 'boat', 'placement'],
       });
     }
+    context.logger.info(
+      {
+        requestedBoatCount: input.boatCount,
+        placedBoatCount: placed.length,
+        riverRouteCount: riverRoutes.length,
+        candidateCount: candidates.length,
+        candidateChecks: candidateCursor,
+        rejectedByMinimumSpacing: rejectedSpacing,
+        minimumSpacing: input.minimumSpacing,
+        boatBuilderId: input.boatBuilderId,
+        waterLevelOffset: 5.5,
+        selectedSites: placed,
+      },
+      'River boat placement search completed',
+    );
+    if (placed.length < input.boatCount)
+      context.logger.warn(
+        {
+          requestedBoatCount: input.boatCount,
+          placedBoatCount: placed.length,
+          riverRouteCount: riverRoutes.length,
+        },
+        'Boat placement could not satisfy the requested boat count',
+      );
     fleet.setProperty('boatCount', placed.length);
     fleet.userData.boatSites = placed;
     landscape.add(fleet);

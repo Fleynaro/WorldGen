@@ -11,6 +11,8 @@ import { renderObjectInspector, renderWorldOverview, type InspectorElements } fr
 import { createDefaultWorldInput } from './world/default-world';
 import { landscapeHeightAt } from './builders/landscape/landscape.builder';
 import type { LandscapeComposerInput } from './builders/landscape/landscape.builder';
+import { rootLogger } from './core/logging/logger';
+import { setupLogViewer } from './ui/log-viewer';
 import { defaultSkyInput, skyBuilder } from './builders/sky/sky.builder';
 import { defaultCloudsInput, cloudsBuilder } from './builders/clouds/clouds.builder';
 import { defaultTreeInput, type TreeBuilderInput } from './builders/trees/conifer/tree.schema';
@@ -166,6 +168,7 @@ function regenerate(): void {
     try {
       const seedValue = Number(seedInput.value);
       const seed = Number.isFinite(seedValue) ? Math.trunc(seedValue) : 1987;
+      rootLogger.info({ seed }, 'Starting world generation');
       seedInput.value = String(seed);
       const defaults = createDefaultWorldInput(seed, seasonSelect.value as LandscapeComposerInput['season']);
       const input: LandscapeComposerInput = {
@@ -204,12 +207,14 @@ function regenerate(): void {
       activeWorld = nextWorld;
       editor.scene.add(activeWorld);
       buildStatus.textContent = 'WORLD READY';
+      rootLogger.info({ seed, objectCount: countWorldObjects(activeWorld) }, 'World generation completed');
       objectCounter.textContent = `${countWorldObjects(activeWorld)} OBJECTS`;
       viewportResolution.textContent = `${innerWidth} × ${innerHeight}`;
       selection.setWorld(activeWorld);
       anchors.rebuild(activeWorld);
       showToast(`World regenerated from seed ${seed}`);
     } catch (error) {
+      rootLogger.error({ err: error }, 'World generation failed');
       buildStatus.textContent = 'GENERATION FAILED';
       showToast(error instanceof Error ? error.message : 'World generation failed.');
     } finally {
@@ -365,6 +370,8 @@ document.addEventListener('keydown', (event) => {
 });
 
 flight.setOnChange(updateFlightState);
+setupLogViewer();
+rootLogger.info({ configuredLevel: rootLogger.level }, 'WorldGen editor initialized');
 renderWorldOverview(inspectorElements, registry, 0);
 regenerate();
 

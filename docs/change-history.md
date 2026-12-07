@@ -220,3 +220,75 @@ This log follows the chronological order of the user prompts in the project conv
 ### Verification
 
 - `pnpm format` and `pnpm format:check` were run after editing this history and the contributor guide.
+
+## 11. Add Detailed Builder Logging and a Log Viewer
+
+### User prompt
+
+> Implement the logging system now. Log in every builder, in as much detail as useful, with several levels. Set the level through `.env`. Create the root `.env` file with `DEBUG` (the highest level). Make logs viewable in the GUI in a separate window opened by a **Show Logs** button. Add log search and, most importantly, a **Copy All Logs** button. Write the log file to an ignored `logs/` folder in the project. Use an existing logging library if possible. Logs should help us find why objects failed to generate, were generated incorrectly, or encountered other problems, so add detail where useful. Set a goal.
+
+### Work completed
+
+- Installed Pino and used its structured browser logger with a configurable threshold sourced from `VITE_LOG_LEVEL=debug` in the local root `.env` file.
+- Wrapped every registered builder with start, completion, duration, input, generated-object statistics, and error events. Added focused diagnostics for terrain composition, trails, forest and grass rejection causes, house sites, boat placement, and interior furniture placement.
+- Added an in-app log window with severity filtering, text search, structured event details, live entry count, and a copy-all JSON Lines action.
+- Added a Vite development and preview middleware that appends batched records to ignored `logs/worldgen.log`; the viewer continues to work from browser memory on static hosts without that collector.
+- Updated the README and added `/logs/` to `.gitignore`. The local `.env` and generated log file are intentionally ignored by Git.
+
+### Files
+
+- [package.json](../package.json), [pnpm-lock.yaml](../pnpm-lock.yaml), [vite.config.ts](../vite.config.ts), [.gitignore](../.gitignore), [.env](../.env), [logs/worldgen.log](../logs/worldgen.log)
+- [src/core/logging/logger.ts](../src/core/logging/logger.ts), [src/core/builders/build-context.ts](../src/core/builders/build-context.ts), [src/core/builders/builder-registry.ts](../src/core/builders/builder-registry.ts), [src/vite-env.d.ts](../src/vite-env.d.ts)
+- [src/builders/landscape/landscape.builder.ts](../src/builders/landscape/landscape.builder.ts), [src/builders/trails/trail.builder.ts](../src/builders/trails/trail.builder.ts), [src/builders/forest/forest.builder.ts](../src/builders/forest/forest.builder.ts), [src/builders/grass/grass.builder.ts](../src/builders/grass/grass.builder.ts), [src/builders/house-placement/house-placement.builder.ts](../src/builders/house-placement/house-placement.builder.ts), [src/builders/boats/placement/boat-placement.builder.ts](../src/builders/boats/placement/boat-placement.builder.ts), [src/builders/interior-layout/interior-layout.builder.ts](../src/builders/interior-layout/interior-layout.builder.ts)
+- [src/ui/log-viewer.ts](../src/ui/log-viewer.ts), [src/main.ts](../src/main.ts), [index.html](../index.html), [src/style.css](../src/style.css), [README.md](../README.md)
+- [docs/change-history.md](change-history.md)
+
+### Verification
+
+- `pnpm build` passed. Vite reported its existing non-blocking warning that the minified JavaScript bundle exceeds 500 kB.
+- `pnpm format` and `pnpm format:check` passed.
+
+## 12. Inspect Logs When Fixing Issues and Clear Them on Startup
+
+### User prompt
+
+> In `AGENTS.md`, say that if something needs fixing, the logs should be checked. Also make the logs clear on every new launch.
+
+### Work completed
+
+- Added a contributor rule to inspect recent GUI and file logs when investigating defects, and use builder diagnostics to guide the fix.
+- Added a startup `DELETE` request for the local log collector. Log writes wait until the clear finishes so events from the new session are preserved.
+- Removed loading old persisted entries into the new GUI session and documented the per-session file reset.
+
+### Files
+
+- [AGENTS.md](../AGENTS.md), [README.md](../README.md), [docs/change-history.md](change-history.md)
+- [src/core/logging/logger.ts](../src/core/logging/logger.ts), [src/ui/log-viewer.ts](../src/ui/log-viewer.ts), [vite.config.ts](../vite.config.ts)
+
+### Verification
+
+- `pnpm build` passed. Vite reported its existing non-blocking warning that the minified JavaScript bundle exceeds 500 kB.
+- `pnpm format` and `pnpm format:check` passed.
+
+## 13. Add Explicit Diagnostic Events to Every Builder
+
+### User prompt
+
+> Did you add logs to all builders as I asked? Set a goal and add logs everywhere.
+
+### Work completed
+
+- Inspected the recent `logs/worldgen.log`; the sampled world generation completed without warning, error, or fatal entries. The shared `defineBuilder` wrapper already logged start, completion, inputs, output summaries, timing, and exceptions for every registered builder, but only some builders had their own diagnostic events.
+- Added builder-specific model diagnostics to the rowboat, bed, chair, cabinet, table, tree, sky, and cloud builders. Added house structure, door, window, anchor, and furniture-layout diagnostics, including a warning when furniture was requested without a registry.
+- Confirmed that all 16 builder source files now contain explicit `context.logger` events in addition to shared lifecycle logging.
+
+### Files
+
+- [src/builders/boats/rowboat/rowboat.builder.ts](../src/builders/boats/rowboat/rowboat.builder.ts), [src/builders/furniture/bed/bed.builder.ts](../src/builders/furniture/bed/bed.builder.ts), [src/builders/furniture/chair/chair.builder.ts](../src/builders/furniture/chair/chair.builder.ts), [src/builders/furniture/cabinet/cabinet.builder.ts](../src/builders/furniture/cabinet/cabinet.builder.ts)
+- [src/builders/table/table.builder.ts](../src/builders/table/table.builder.ts), [src/builders/trees/conifer/tree.builder.ts](../src/builders/trees/conifer/tree.builder.ts), [src/builders/sky/sky.builder.ts](../src/builders/sky/sky.builder.ts), [src/builders/clouds/clouds.builder.ts](../src/builders/clouds/clouds.builder.ts), [src/builders/house/house.builder.ts](../src/builders/house/house.builder.ts)
+- [docs/change-history.md](change-history.md)
+
+### Verification
+
+- `pnpm build` passed. Vite reported its existing non-blocking warning that the minified JavaScript bundle exceeds 500 kB.
+- `pnpm format` and `pnpm format:check` passed.

@@ -32,6 +32,7 @@ WorldGen is a browser-based, schema-driven procedural world generator built with
 ## Quality bar
 
 - Keep the project runnable with `pnpm dev` and production-buildable with `pnpm build`.
+- When investigating a generation or application defect, inspect the relevant recent entries in the GUI log viewer and `logs/worldgen.log` before deciding on a fix. Use recorded builder inputs, rejection diagnostics, and errors to guide the investigation; add useful diagnostic events when the available logs do not explain the failure.
 - For every new feature, bug fix, or other project change, add or update its entry in `docs/change-history.md` before finishing. Keep one chronological section per user prompt, include a faithful English rendering of the source request, summarize the work, link every changed project file with relative Markdown links, and record verification performed. Never replace or delete earlier history entries.
 - Always run `pnpm format` after making project changes and before finishing the task. Then run `pnpm format:check` to confirm the repository is formatted.
 - Update `docs/architecture-plan.md` when the approved implementation sequence or architectural decisions materially change.

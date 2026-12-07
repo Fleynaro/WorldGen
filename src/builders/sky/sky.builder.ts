@@ -108,6 +108,16 @@ export const skyBuilder = defineBuilder({
     sun.position.set(-0.55, 0.48, -0.42).normalize().multiplyScalar(500);
     sun.lookAt(0, 0, 0);
     object.add(sun);
+    context.logger.debug(
+      {
+        topColor: input.topColor,
+        horizonColor: input.horizonColor,
+        domeRadius: 1100,
+        sunDistance: 500,
+        components: ['atmospheric gradient dome', 'solar disc and shader glow'],
+      },
+      'Sky shader uniforms, dome, and sun created',
+    );
     return object;
   },
 });

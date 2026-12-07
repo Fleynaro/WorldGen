@@ -362,21 +362,47 @@ export const houseBuilder = defineBuilder<HouseBuilderInput, WorldObject>({
 
     const selectedLayout: InteriorLayoutSettings = input.interiorLayout ?? defaultInteriorLayout;
     const registry = context.registry;
-    if (
-      registry &&
+    const requestedFurnitureCount =
       selectedLayout.tableCount +
-        selectedLayout.chairCount +
-        selectedLayout.bedCount +
-        selectedLayout.cabinetCount >
-        0
-    ) {
+      selectedLayout.chairCount +
+      selectedLayout.bedCount +
+      selectedLayout.cabinetCount;
+    if (requestedFurnitureCount > 0 && registry) {
       const layoutBuilder = registry.resolve({
         id: selectedLayout.builderId,
         builderType: BuilderKind.Placement,
         outputType: ObjectKind.FurnitureLayout,
       });
-      layoutBuilder.build({ ...selectedLayout, house, seed: input.seed }, context.child('interior-layout'));
+      const layout = layoutBuilder.build(
+        { ...selectedLayout, house, seed: input.seed },
+        context.child('interior-layout'),
+      );
+      context.logger.info(
+        {
+          layoutBuilderId: layoutBuilder.id,
+          requestedFurnitureCount,
+          generatedLayoutId: layout.metadata.id,
+          generatedFurnitureObjects: layout.children.length,
+        },
+        'House interior layout builder completed',
+      );
+    } else if (requestedFurnitureCount > 0) {
+      context.logger.warn(
+        { requestedFurnitureCount, layoutBuilderId: selectedLayout.builderId },
+        'Interior furniture was requested but the build context has no builder registry',
+      );
     }
+    context.logger.info(
+      {
+        dimensions: { width, depth, wallHeight: input.wallHeight },
+        roof: { rise: input.roofRise, overhang: input.roofOverhang, panelCount: 2 },
+        door: { width: doorWidth, height: doorHeight, methodId: doorMethod.id },
+        generatedWindowCount: input.windowCount * 2,
+        anchorNames: house.anchors.map((anchor) => anchor.name),
+        requestedFurnitureCount,
+      },
+      'House structure, door method, windows, and placement anchors created',
+    );
     return house;
   },
 });

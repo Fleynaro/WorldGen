@@ -102,11 +102,16 @@ export const grassBuilder = defineBuilder<GrassBuilderInput, WorldObject>({
     const forestMatrices: THREE.Matrix4[] = [];
     const flowerMatrices: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
+    let candidateAttempts = 0;
+    let rejectedByRiver = 0;
+    let rejectedByTrail = 0;
+    let rejectedByHouse = 0;
     for (
       let attempt = 0;
       attempt < count * 5 && meadowMatrices.length + forestMatrices.length < count;
       attempt++
     ) {
+      candidateAttempts++;
       const x = random.range(-width * 0.48, width * 0.48);
       const z = random.range(-width * 0.48, width * 0.48);
       const y = landscapeHeightAt(landscape, x, z);
@@ -119,8 +124,10 @@ export const grassBuilder = defineBuilder<GrassBuilderInput, WorldObject>({
                 river.width * 1.35 + input.clumpSize,
           ),
         )
-      )
+      ) {
+        rejectedByRiver++;
         continue;
+      }
       if (
         input.keepClearOfPaths &&
         trailRoutes?.some((route) =>
@@ -131,16 +138,20 @@ export const grassBuilder = defineBuilder<GrassBuilderInput, WorldObject>({
               pointSegmentDistance(x, z, route[index - 1]!, point) < input.clumpSize + 3,
           ),
         )
-      )
+      ) {
+        rejectedByTrail++;
         continue;
+      }
       if (
         occupiedHouses.some(
           (anchor) =>
             Math.hypot(x - anchor.position[0], z - anchor.position[2]) <
             Math.max(anchor.shape.kind === 'box' ? anchor.shape.size[0] : 10, 10) * 0.5,
         )
-      )
+      ) {
+        rejectedByHouse++;
         continue;
+      }
       const forestNearby = treePositions.some((tree) => Math.hypot(x - tree.x, z - tree.z) < 23);
       dummy.position.set(x, y + 0.32, z);
       dummy.rotation.set(0, random.range(0, Math.PI * 2), random.range(-0.08, 0.08));
@@ -160,6 +171,35 @@ export const grassBuilder = defineBuilder<GrassBuilderInput, WorldObject>({
         flowerMatrices.push(dummy.matrix.clone());
       }
     }
+    context.logger.info(
+      {
+        requestedGrassClumps: count,
+        placedMeadowClumps: meadowMatrices.length,
+        placedForestFloorClumps: forestMatrices.length,
+        placedFlowers: flowerMatrices.length,
+        candidateAttempts,
+        rejectedByRiver,
+        rejectedByTrail,
+        rejectedByHouse,
+        riverExclusionRadius: 'river width × 1.35 + clump size',
+        terrainLift: 0.32,
+        samplePlacements: [...meadowMatrices, ...forestMatrices].slice(0, 60).map((matrix) => {
+          const position = new THREE.Vector3().setFromMatrixPosition(matrix);
+          return {
+            x: Number(position.x.toFixed(2)),
+            y: Number(position.y.toFixed(2)),
+            z: Number(position.z.toFixed(2)),
+          };
+        }),
+        omittedPlacementSampleCount: Math.max(0, meadowMatrices.length + forestMatrices.length - 60),
+      },
+      'Grass placement search completed',
+    );
+    if (meadowMatrices.length + forestMatrices.length < count)
+      context.logger.warn(
+        { requestedGrassClumps: count, placedClumps: meadowMatrices.length + forestMatrices.length },
+        'Grass placement stopped before reaching the requested density',
+      );
     const geometry = bladeGeometry();
     const createInstanced = (name: string, color: string, matrices: THREE.Matrix4[]) => {
       if (matrices.length === 0) return;

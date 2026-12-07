@@ -1,7 +1,9 @@
+import * as THREE from 'three';
 import type { ObjectSchema, FieldMap } from '../schema/schema';
 import type { BuilderKind, ObjectKind } from '../schema/common';
 import type { BuildContext } from './build-context';
-import type { WorldObject } from '../world/world-object';
+import { WorldObject } from '../world/world-object';
+import { serializeForLog } from '../logging/logger';
 
 export type BuilderDefinition<P extends object = object, O extends WorldObject = WorldObject> = {
   readonly id: string;
@@ -16,7 +18,79 @@ export type BuilderDefinition<P extends object = object, O extends WorldObject =
 export function defineBuilder<P extends object, O extends WorldObject>(
   definition: BuilderDefinition<P, O>,
 ): BuilderDefinition<P, O> {
-  return definition;
+  const instrumented: BuilderDefinition<P, O> = {
+    ...definition,
+    build(input, context) {
+      const logger = context.logger.child({
+        builderId: definition.id,
+        builderName: definition.name,
+        builderType: definition.builderType,
+        outputType: definition.outputType,
+      });
+      const startTime = performance.now();
+      logger.debug(
+        {
+          namespace: context.namespace,
+          seed: context.seed,
+          input: serializeForLog(input),
+        },
+        'Builder execution started',
+      );
+      try {
+        const output = definition.build(input, context);
+        const summary = summarizeOutput(output);
+        logger.info(
+          {
+            durationMs: Number((performance.now() - startTime).toFixed(2)),
+            output: summary,
+          },
+          'Builder execution completed',
+        );
+        return output;
+      } catch (error) {
+        logger.error(
+          {
+            durationMs: Number((performance.now() - startTime).toFixed(2)),
+            error: serializeForLog(error),
+          },
+          'Builder execution failed',
+        );
+        throw error;
+      }
+    },
+  };
+  return instrumented;
+}
+
+function summarizeOutput(output: WorldObject): Record<string, unknown> {
+  const summary = {
+    objectId: output.metadata.id,
+    displayName: output.metadata.displayName,
+    objectType: output.metadata.objectType,
+    childObjectCount: 0,
+    meshCount: 0,
+    instancedMeshCount: 0,
+    instanceCount: 0,
+    anchorCount: 0,
+    methodCount: 0,
+    vertexCount: 0,
+  };
+  output.traverse((node) => {
+    if (node instanceof WorldObject) {
+      summary.childObjectCount++;
+      summary.anchorCount += node.anchors.length;
+      summary.methodCount += node.methods.size;
+    }
+    if (node instanceof THREE.Mesh) {
+      summary.meshCount++;
+      summary.vertexCount += node.geometry.getAttribute('position')?.count ?? 0;
+      if (node instanceof THREE.InstancedMesh) {
+        summary.instancedMeshCount++;
+        summary.instanceCount += node.count;
+      }
+    }
+  });
+  return summary;
 }
 
 export type ValueQuery =

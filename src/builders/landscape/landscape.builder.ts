@@ -328,10 +328,14 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
     const high = new THREE.Color(palette.high);
     const peak = new THREE.Color(palette.peak);
     const color = new THREE.Color();
+    let minimumElevation = Number.POSITIVE_INFINITY;
+    let maximumElevation = Number.NEGATIVE_INFINITY;
     for (let vertex = 0; vertex < positions.count; vertex++) {
       const x = positions.getX(vertex);
       const z = positions.getZ(vertex);
       const height = landscapeHeightAt(world, x, z);
+      minimumElevation = Math.min(minimumElevation, height);
+      maximumElevation = Math.max(maximumElevation, height);
       positions.setY(vertex, height);
       if (height < input.snowLine * 0.18)
         color.copy(low).lerp(mid, smoothstep(-4, input.snowLine * 0.22, height));
@@ -344,6 +348,19 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
     }
     terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     terrainGeometry.computeVertexNormals();
+    context.logger.debug(
+      {
+        terrainWidth: width,
+        subdivisionsPerSide: segments,
+        vertexCount: positions.count,
+        minimumElevation,
+        maximumElevation,
+        riverCount: terrainData.rivers.length,
+        clearingCount: terrainData.clearings.length,
+        mountainCount: terrainData.mountainCenters.length,
+      },
+      'Landscape height field and terrain geometry generated',
+    );
     const terrainTexture = createTerrainTexture(input.seed);
     terrainTexture.repeat.set(width / 26, width / 26);
     const terrain = new THREE.Mesh(
@@ -427,6 +444,17 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       );
       water.name = `landscape:river:${index + 1}`;
       world.add(water);
+      const waterElevations = positions.filter((_, componentIndex) => componentIndex % 3 === 1);
+      context.logger.debug(
+        {
+          riverIndex: index,
+          pointCount: river.points.length,
+          channelWidth: river.width,
+          minimumWaterElevation: Math.min(...waterElevations),
+          maximumWaterElevation: Math.max(...waterElevations),
+        },
+        'River ribbon generated',
+      );
       const center = river.points[Math.floor(river.points.length / 2)]!;
       world.addAnchor({
         id: `${world.metadata.id}:river:${index}`,

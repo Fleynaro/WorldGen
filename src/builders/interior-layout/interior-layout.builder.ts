@@ -106,6 +106,17 @@ export const interiorLayoutBuilder = defineBuilder<InteriorLayoutBuilderInput, W
       item.position.copy(position);
       item.rotation.y = rotation;
       layout.add(item);
+      context.logger.debug(
+        {
+          furnitureBuilderId: builderId,
+          furnitureObjectId: item.metadata.id,
+          furnitureType: item.metadata.objectType,
+          displayName: item.metadata.displayName,
+          position: { x: position.x, y: position.y, z: position.z },
+          rotationY: rotation,
+        },
+        'Furniture item placed in house layout',
+      );
       item.anchors.forEach((anchor) =>
         layout.addAnchor({
           ...structuredClone(anchor),

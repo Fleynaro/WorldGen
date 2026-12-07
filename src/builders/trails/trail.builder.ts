@@ -129,6 +129,25 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
       mesh.receiveShadow = true;
       paths.add(mesh);
       const center = sampled[Math.floor(sampled.length / 2)]!;
+      const routeLength = sampled.slice(1).reduce((total, point, index) => {
+        const previous = sampled[index]!;
+        return total + Math.hypot(point.x - previous.x, point.z - previous.z);
+      }, 0);
+      context.logger.debug(
+        {
+          routeIndex: route + 1,
+          startClearing: route % clearings.length,
+          endClearing: (route + 1) % clearings.length,
+          insetStart: startInset,
+          insetEnd: endInset,
+          routeLength: Number(routeLength.toFixed(2)),
+          surfaceWidth: input.width,
+          sampleCount: sampled.length,
+          minimumSurfaceElevation: Math.min(...sampled.map(({ y }) => y)),
+          maximumSurfaceElevation: Math.max(...sampled.map(({ y }) => y)),
+        },
+        'Trail route generated',
+      );
       trailRoutes.push(sampled.map(({ x, z }) => ({ x, z })));
       const outline = [...leftEdge, ...rightEdge.reverse()].map(
         ([x, y, z]) => [x - center.x, y - center.y, z - center.z] as const,

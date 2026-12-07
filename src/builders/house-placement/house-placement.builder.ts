@@ -71,9 +71,13 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
     const buildingDepth = Number(input.house.depth);
     const footprintRadius = Math.hypot(buildingWidth, buildingDepth) * 0.5;
     const trailClearance = footprintRadius + 2.5;
+    let candidateAttempts = 0;
+    const rejectedCandidates = { slope: 0, occupied: 0, trail: 0, river: 0 };
+    const rejectedSamples: { x: number; z: number; reason: string; value?: number; limit?: number }[] = [];
     for (const site of sites) {
       const maxOffset = Math.max(0, site.radius - footprintRadius - 1);
       for (let attempt = 0; attempt < 48 && placements.length < input.houseCount; attempt++) {
+        candidateAttempts++;
         const angle = attempt * 2.399963229728653 + site.x * 0.03;
         const radius = attempt === 0 ? 0 : maxOffset * ((attempt % 8) / 7);
         const x = site.x + Math.cos(angle) * radius;
@@ -84,9 +88,24 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
             landscapeHeightAt(landscape, x + 1.5, z) - landscapeHeightAt(landscape, x - 1.5, z),
             landscapeHeightAt(landscape, x, z + 1.5) - landscapeHeightAt(landscape, x, z - 1.5),
           ) / 3;
-        if (slope > input.maximumSlope) continue;
-        if (placements.some((placed) => Math.hypot(x - placed.x, z - placed.z) < input.minimumSpacing))
+        if (slope > input.maximumSlope) {
+          rejectedCandidates.slope++;
+          if (rejectedSamples.length < 24)
+            rejectedSamples.push({
+              x,
+              z,
+              reason: 'maximum terrain slope',
+              value: slope,
+              limit: input.maximumSlope,
+            });
           continue;
+        }
+        if (placements.some((placed) => Math.hypot(x - placed.x, z - placed.z) < input.minimumSpacing)) {
+          rejectedCandidates.occupied++;
+          if (rejectedSamples.length < 24)
+            rejectedSamples.push({ x, z, reason: 'house minimum spacing', limit: input.minimumSpacing });
+          continue;
+        }
         if (
           trailRoutes?.some((route) =>
             route.some(
@@ -94,8 +113,12 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
                 pointIndex > 0 && pointSegmentDistance(x, z, route[pointIndex - 1]!, point) < trailClearance,
             ),
           )
-        )
+        ) {
+          rejectedCandidates.trail++;
+          if (rejectedSamples.length < 24)
+            rejectedSamples.push({ x, z, reason: 'trail clearance', limit: trailClearance });
           continue;
+        }
         if (
           data.rivers.some((river) =>
             river.points.some(
@@ -105,12 +128,37 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
                   river.width + footprintRadius,
             ),
           )
-        )
+        ) {
+          rejectedCandidates.river++;
+          if (rejectedSamples.length < 24)
+            rejectedSamples.push({ x, z, reason: 'river clearance', limit: footprintRadius });
           continue;
+        }
         placements.push({ x, z, y, rotation: Math.atan2(-Math.sin(angle), Math.cos(angle)) });
       }
       if (placements.length >= input.houseCount) break;
     }
+    context.logger.info(
+      {
+        requestedHouseCount: input.houseCount,
+        placedHouseCount: placements.length,
+        candidateAttempts,
+        clearingCount: sites.length,
+        footprint: { width: buildingWidth, depth: buildingDepth, conservativeRadius: footprintRadius },
+        trailClearance,
+        minimumHouseSpacing: input.minimumSpacing,
+        maximumSlope: input.maximumSlope,
+        rejectionCounts: rejectedCandidates,
+        rejectedCandidateSamples: rejectedSamples,
+        selectedSites: placements,
+      },
+      'House placement search completed',
+    );
+    if (placements.length < input.houseCount)
+      context.logger.warn(
+        { requestedHouseCount: input.houseCount, placedHouseCount: placements.length },
+        'House placement could not satisfy the requested house count',
+      );
     placements.forEach((site, index) => {
       const house = builder.build(
         { ...input.house, seed: input.seed + index + 1 },

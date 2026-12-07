@@ -29,6 +29,16 @@
           ><span class="top-divider"></span><span id="objectCounter">0 OBJECTS</span>
         </div>
         <div class="top-actions">
+          <button
+            id="showLogsButton"
+            class="logs-trigger"
+            type="button"
+            aria-haspopup="dialog"
+            aria-controls="logsDialog"
+          >
+            <span class="logs-trigger-dot" aria-hidden="true"></span> SHOW LOGS
+            <span id="logCountBadge" class="logs-count" hidden>0</span>
+          </button>
           <label class="seed-control"
             ><span>SEED</span
             ><input id="seedInput" type="number" value="1987" aria-label="World seed" /><button
@@ -140,6 +150,44 @@
         <span>CLICK THE WORLD TO CAPTURE MOUSE</span><kbd>ESC</kbd>
       </div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+      <dialog id="logsDialog" class="logs-dialog" aria-labelledby="logsTitle">
+        <section class="logs-window">
+          <header class="logs-window-header">
+            <div>
+              <div class="panel-kicker"><span class="panel-index">03</span> GENERATION DIAGNOSTICS</div>
+              <h2 id="logsTitle">World Logs</h2>
+              <p>Detailed builder events are captured according to the configured log level.</p>
+            </div>
+            <button id="closeLogsButton" class="close-button" type="button" aria-label="Close logs">×</button>
+          </header>
+          <div class="logs-toolbar">
+            <label class="logs-search"
+              ><span aria-hidden="true">⌕</span
+              ><input id="logsSearch" type="search" placeholder="Search logs…" aria-label="Search logs"
+            /></label>
+            <label class="logs-level-control"
+              ><span>LEVEL</span
+              ><select id="logsLevelFilter" aria-label="Filter logs by level">
+                <option value="all">All levels</option>
+                <option value="debug">Debug</option>
+                <option value="info">Info</option>
+                <option value="warn">Warning</option>
+                <option value="error">Error</option>
+                <option value="fatal">Fatal</option>
+              </select></label
+            >
+            <span id="logsVisibleCount" class="logs-visible-count">0 / 0 ENTRIES</span>
+          </div>
+          <div id="logsEntries" class="logs-entries" aria-live="polite"></div>
+          <footer class="logs-window-footer">
+            <span id="logsCopyStatus" class="logs-copy-status" role="status" aria-live="polite"></span>
+            <button id="copyAllLogsButton" class="primary-button logs-copy-button" type="button">
+              COPY ALL LOGS
+            </button>
+          </footer>
+        </section>
+      </dialog>
 
       <footer class="bottom-bar">
         <div class="key-hints">

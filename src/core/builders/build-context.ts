@@ -1,3 +1,6 @@
+import type { Logger } from 'pino';
+import { createScopedLogger } from '../logging/logger';
+
 export type RandomSource = {
   next(): number;
   range(minimum: number, maximum: number): number;
@@ -29,6 +32,7 @@ export type BuildContext = {
   readonly random: RandomSource;
   readonly namespace: string;
   readonly registry?: BuilderRegistry;
+  readonly logger: Logger;
   child(namespace: string): BuildContext;
 };
 
@@ -46,6 +50,7 @@ export function createBuildContext(
     random: createRandom(salt),
     namespace,
     registry,
+    logger: createScopedLogger({ namespace, seed: salt >>> 0 }),
     child(childNamespace) {
       return createBuildContext(
         salt ^ hashString(childNamespace),

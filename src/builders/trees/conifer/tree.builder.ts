@@ -95,6 +95,21 @@ export const treeBuilder = defineBuilder<TreeBuilderInput, WorldObject>({
       visible: false,
       tags: ['canopy', 'clearance'],
     });
+    context.logger.debug(
+      {
+        species: input.species,
+        height: input.height,
+        trunkThickness: input.trunkThickness,
+        generatedBranchTiers: tierCount,
+        canopySize: [
+          input.height * input.branchSpread * 2,
+          input.height * 0.55,
+          input.height * input.branchSpread * 2,
+        ],
+        canopyAnchorVisible: false,
+      },
+      'Tree trunk, canopy tiers, and clearance anchor created',
+    );
     return tree;
   },
 });

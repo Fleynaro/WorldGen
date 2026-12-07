@@ -78,10 +78,12 @@ export const cloudsBuilder = defineBuilder({
       },
     });
     const random = createBuildContext(input.seed, context.namespace).random;
+    let generatedPuffCount = 0;
     for (let cloudIndex = 0; cloudIndex < input.cloudCount; cloudIndex++) {
       const group = new THREE.Group();
       group.name = `cloud:formation:${cloudIndex + 1}`;
       const puffCount = 4 + Math.floor(random.next() * 5);
+      generatedPuffCount += puffCount;
       for (let puffIndex = 0; puffIndex < puffCount; puffIndex++) {
         const puff = new THREE.Mesh(
           new THREE.SphereGeometry(1, 12, 8),
@@ -101,6 +103,16 @@ export const cloudsBuilder = defineBuilder({
       group.userData.drift = random.range(1.2, 2.8);
       clouds.add(group);
     }
+    context.logger.info(
+      {
+        requestedFormationCount: input.cloudCount,
+        generatedFormationCount: clouds.children.length,
+        generatedPuffCount,
+        configuredBaseAltitude: input.altitude,
+        altitudeRange: [input.altitude, input.altitude + 50],
+      },
+      'Cloud formations distributed and constructed',
+    );
     return clouds;
   },
 });

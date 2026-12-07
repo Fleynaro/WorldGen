@@ -86,6 +86,15 @@ export const cabinetBuilder = defineBuilder<CabinetBuilderInput, WorldObject>({
       visible: true,
       tags: ['furniture', 'storage', 'placement'],
     });
+    context.logger.debug(
+      {
+        dimensions: { width: input.width, depth: input.depth, height: input.height },
+        doorCount: input.doorCount,
+        generatedKnobCount: input.doorCount,
+        topSurfaceAnchor: { visible: true, height: input.height },
+      },
+      'Cabinet body, doors, hardware, and top-surface anchor created',
+    );
     return cabinet;
   },
 });

@@ -78,6 +78,15 @@ export const bedBuilder = defineBuilder<BedBuilderInput, WorldObject>({
       visible: true,
       tags: ['furniture', 'bed', 'sleeping-surface'],
     });
+    context.logger.debug(
+      {
+        dimensions: { width: input.width, length: input.length, height: input.height },
+        components: ['frame', 'mattress', 'headboard', 'pillow'],
+        anchorName: 'Sleeping surface',
+        anchorPosition: [0, input.height * 0.98, 0.05],
+      },
+      'Bed frame and sleeping-surface anchor created',
+    );
     return bed;
   },
 });

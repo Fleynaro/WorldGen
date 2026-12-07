@@ -83,6 +83,15 @@ export const tableBuilder = defineBuilder<TableBuilderInput, WorldObject>({
       visible: false,
       tags: ['surface', 'placement', 'horizontal'],
     });
+    context.logger.debug(
+      {
+        material: input.material,
+        dimensions: { width: input.width, depth: input.depth, height: input.height },
+        components: { tabletop: 1, legs: 4 },
+        placementSurface: { visible: false, y: topY, width: input.width, depth: input.depth },
+      },
+      'Tabletop, legs, and placement-surface anchor created',
+    );
     return table;
   },
 });

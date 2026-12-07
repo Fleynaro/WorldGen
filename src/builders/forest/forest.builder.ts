@@ -159,17 +159,43 @@ export const forestBuilder = defineBuilder<ForestBuilderInput, WorldObject>({
       return false;
     };
     const maxAttempts = input.treeCount * 36;
+    let candidateAttempts = 0;
+    const rejectedCandidates = { forbiddenZone: 0, snowLine: 0, slope: 0, spacing: 0 };
+    const rejectedSamples: { x: number; z: number; reason: string; value?: number; limit?: number }[] = [];
     for (let attempt = 0; attempt < maxAttempts && placements.length < input.treeCount; attempt++) {
+      candidateAttempts++;
       const x = random.range(-width * 0.46, width * 0.46);
       const z = random.range(-width * 0.46, width * 0.46);
       const y = landscapeHeightAt(landscape, x, z);
-      if (forbidden(x, z) || y > Number(landscape.properties.snowLine) * 1.08) continue;
+      if (forbidden(x, z)) {
+        rejectedCandidates.forbiddenZone++;
+        if (rejectedSamples.length < 20)
+          rejectedSamples.push({ x, z, reason: 'river, path, house, clearing, or world edge' });
+        continue;
+      }
+      if (y > Number(landscape.properties.snowLine) * 1.08) {
+        rejectedCandidates.snowLine++;
+        if (rejectedSamples.length < 20)
+          rejectedSamples.push({
+            x,
+            z,
+            reason: 'snow line',
+            value: y,
+            limit: Number(landscape.properties.snowLine) * 1.08,
+          });
+        continue;
+      }
       const slope =
         Math.hypot(
           landscapeHeightAt(landscape, x + 1.5, z) - landscapeHeightAt(landscape, x - 1.5, z),
           landscapeHeightAt(landscape, x, z + 1.5) - landscapeHeightAt(landscape, x, z - 1.5),
         ) / 3;
-      if (slope > input.maximumSlope) continue;
+      if (slope > input.maximumSlope) {
+        rejectedCandidates.slope++;
+        if (rejectedSamples.length < 20)
+          rejectedSamples.push({ x, z, reason: 'maximum slope', value: slope, limit: input.maximumSlope });
+        continue;
+      }
       const gx = Math.floor(x / cellSize);
       const gz = Math.floor(z / cellSize);
       let tooClose = false;
@@ -178,7 +204,12 @@ export const forestBuilder = defineBuilder<ForestBuilderInput, WorldObject>({
           for (const [otherX, otherZ] of occupied.get(`${gx + ox}:${gz + oz}`) ?? [])
             if (Math.hypot(x - otherX, z - otherZ) < spacing) tooClose = true;
         }
-      if (tooClose) continue;
+      if (tooClose) {
+        rejectedCandidates.spacing++;
+        if (rejectedSamples.length < 20)
+          rejectedSamples.push({ x, z, reason: 'minimum tree spacing', limit: spacing });
+        continue;
+      }
       const cell = occupied.get(`${gx}:${gz}`) ?? [];
       cell.push([x, z]);
       occupied.set(`${gx}:${gz}`, cell);
@@ -194,6 +225,34 @@ export const forestBuilder = defineBuilder<ForestBuilderInput, WorldObject>({
         species: speciesIndex,
       });
     }
+    context.logger.info(
+      {
+        requestedTreeCount: input.treeCount,
+        placedTreeCount: placements.length,
+        candidateAttempts,
+        maxCandidateAttempts: maxAttempts,
+        rejectionCounts: rejectedCandidates,
+        rejectedCandidateSamples: rejectedSamples,
+        riverCount: terrain.rivers.length,
+        clearingCount: terrain.clearings.length,
+        trailCount: trailRoutes?.length ?? 0,
+        buildingSiteCount: buildingAnchors.length,
+        placedTreeSamples: placements.slice(0, 60).map(({ x, y, z, scale, species: speciesIndex }) => ({
+          x: Number(x.toFixed(2)),
+          y: Number(y.toFixed(2)),
+          z: Number(z.toFixed(2)),
+          scale: Number(scale.toFixed(3)),
+          species: species[speciesIndex],
+        })),
+        omittedPlacementSampleCount: Math.max(0, placements.length - 60),
+      },
+      'Forest distribution search completed',
+    );
+    if (placements.length < input.treeCount)
+      context.logger.warn(
+        { requestedTreeCount: input.treeCount, placedTreeCount: placements.length },
+        'Forest placement could not satisfy the requested tree count',
+      );
 
     const displayName = 'Generated Forest';
     const forest = new WorldObject({

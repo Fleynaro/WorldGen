@@ -129,6 +129,17 @@ export const rowboatBuilder = defineBuilder<RowboatBuilderInput, WorldObject>({
       visible: false,
       tags: ['boat', 'waterline', 'river'],
     });
+    context.logger.debug(
+      {
+        length: input.length,
+        width: input.width,
+        seatCount: input.seatCount,
+        visibleParts: ['hull', 'gunwales', 'oars', 'benches'],
+        anchorNames: ['Passenger space', 'Waterline'],
+        waterlineHeight: 0.3,
+      },
+      'Rowboat hull, seating, and placement anchors created',
+    );
     return boat;
   },
 });
