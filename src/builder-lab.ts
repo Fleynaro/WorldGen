@@ -583,7 +583,9 @@ function buildPreview(rawText = editor.value, previewCase = makePreviewCase(sele
     let displayRoot: THREE.Object3D = output;
     if (
       previewCase.fixtures.landscape &&
-      (output === previewCase.fixtures.landscape || output.parent === previewCase.fixtures.landscape)
+      (output === previewCase.fixtures.landscape ||
+        output.parent === previewCase.fixtures.landscape ||
+        (previewCase.fixtures.trails && output.parent === previewCase.fixtures.trails))
     ) {
       displayRoot = previewCase.fixtures.landscape;
     } else if (

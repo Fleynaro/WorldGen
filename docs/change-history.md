@@ -607,4 +607,8 @@ Fit houses to sloping terrain, restore boats and water surface anchors, and gene
 
 ### Verification
 
-- Added unit tests; local build, formatting and browser verification are unavailable in the API-only editing environment. Local application logs are not available.
+- [Anchor highlight](../src/viewport/anchor-debug-layer.ts), [surface placement regression tests](../tests/unit/surface-placement.test.ts)
+
+### Verification details
+
+- Added unit tests for rotated foundations, default composition, indexed anchor copy, waterline alignment, dry path placement and narrow-path rejection. Local build, formatting and browser verification are unavailable in the API-only editing environment (GitHub DNS lookup fails and pnpm is not installed). Tests have not been executed; screenshots were not refreshed. Local application logs are not available.

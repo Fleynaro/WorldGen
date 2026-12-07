@@ -55,7 +55,14 @@ export class AnchorDebugLayer {
         .filter((anchor) => this.enabled || anchor.id === selectedAnchorId)
         .forEach((anchor) => {
           const helper = anchorMesh(anchor, colors[anchor.type] ?? '#f4c95d');
-          if (anchor.id === selectedAnchorId) helper.scale.multiplyScalar(1.12);
+          // Scaling indexed geometry would move distant vertices away from their real surface.
+          if (anchor.id === selectedAnchorId) {
+            if (anchor.shape.kind === 'point' || anchor.shape.kind === 'box') helper.scale.multiplyScalar(1.12);
+            if (helper instanceof THREE.Mesh && helper.material instanceof THREE.MeshBasicMaterial) {
+              helper.material.color.set('#ffffff');
+              helper.material.opacity = 1;
+            }
+          }
           group.add(helper);
         });
       this.helperRoot.add(group);

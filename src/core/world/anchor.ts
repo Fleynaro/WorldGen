@@ -239,7 +239,12 @@ export function anchorMesh(anchor: ObjectAnchor, color: AnchorDebugColor): THREE
   });
   const label = new THREE.Sprite(labelMaterial);
   label.name = `anchor-label:${anchor.id}`;
-  label.position.set(0, anchor.shape.kind === 'box' ? anchor.shape.size[1] * 0.5 + 1.1 : 1.1, 0);
+  if (anchor.shape.kind === 'surface' && anchor.shape.centerline?.length) {
+    const center = anchor.shape.centerline[Math.floor(anchor.shape.centerline.length / 2)]!;
+    label.position.set(center[0], center[1] + 1.1, center[2]);
+  } else {
+    label.position.set(0, anchor.shape.kind === 'box' ? anchor.shape.size[1] * 0.5 + 1.1 : 1.1, 0);
+  }
   label.scale.set(7, 1.32, 1);
   label.renderOrder = 901;
   label.userData.isAnchorDebug = true;
