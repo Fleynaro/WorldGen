@@ -642,3 +642,11 @@ Repair city generation: roads, bridges and buildings overlap badly in both city 
 - [City planning tests](../tests/unit/city-plan.test.ts)
 
 - [City settings](../src/builders/city/city.schema.ts), [road settings](../src/builders/city/roads/road-network.schema.ts), [architecture plan](architecture-plan.md)
+
+- [Rendered geometry regression tests](../tests/unit/city-road-geometry.test.ts)
+
+### Verification
+
+- Executed the committed pure city-plan and city-geometry algorithms after removing TypeScript-only syntax in a JavaScript isolate (not a TypeScript build or Vitest run). Checked 72 combinations of eight seeds, three footprints and three complexity settings with generated river fixtures. All graphs were connected; 4,371 candidate lots passed road, river, junction and pairwise oriented clearance checks across 2,466 street edges. Proper off-node centerline intersection checks were also run on 18 combinations. The default seed 1987 fixture yielded 19 town lots and 63 city lots before terrain/model rejection.
+- Added Vitest coverage for graph and lot invariants, merged crossings, actual bridge seam vertices, road grade, water clearance, and generated streetscape placement. Full Vitest, TypeScript, Prettier and Playwright runs remain unverified: the local shell cannot resolve GitHub or npm and dependencies are absent. Chromium is installed but the application cannot be built in this environment. No engine screenshots were refreshed. GUI logs and logs/worldgen.log are not accessible here.
+- Arbitrary overlapping elevated ramps and decorative roundabouts were deliberately removed. Actual grade-separated highway interchanges require a separate topology and clearance planner; they are not implemented in this correction.
