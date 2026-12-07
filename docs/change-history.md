@@ -759,3 +759,32 @@ Add a second Three.js chair builder using normalized feature coordinates and a s
 ### Verification
 
 Source inspection only. The execution environment cannot clone the repository or install dependencies and has no pnpm; build, unit tests, formatting, Chromium visual suite and screenshot capture are not verified. Run the project checks locally before treating the experiment as production-ready.
+
+## Semantic chair profile and broader geometry families
+
+### Request
+
+Make the chair more universal, from primitive stools to elaborate royal and sci-fi furniture. Add understandable high-level normalized semantic controls, a toggle to derive the low-level profile, and prevent direct low-level edits while enabled.
+
+### Changes
+
+- Added fifteen independent semantic axes and a pure high-to-low profile transformer with sparse weighted effects and explicit topology selection.
+- Appended twelve geometry coordinates and retained compatibility with original 61-coordinate vectors. Expanded support, seat, back, arm and ornamental constructions, retaining the procedural physical materials.
+- Added a generic optional editor projection contract: the gallery updates derived slider values in place and disables the inactive profile. Disabling semantic mode preserves the last effective low-level profile.
+- Added unit and browser regression tests for profile precedence, semantic mixing, geometry families and editor locking.
+
+### Files
+
+- [src/core/builders/builder-registry.ts](../src/core/builders/builder-registry.ts)
+- [src/ui/model-gallery.ts](../src/ui/model-gallery.ts)
+- [tests/unit/vector-chair.test.ts](../tests/unit/vector-chair.test.ts)
+- [tests/model-gallery.spec.ts](../tests/model-gallery.spec.ts)
+- [docs/change-history.md](../docs/change-history.md)
+- [src/builders/furniture/vector-chair/README.md](../src/builders/furniture/vector-chair/README.md)
+- [src/builders/furniture/vector-chair/vector-chair.schema.ts](../src/builders/furniture/vector-chair/vector-chair.schema.ts)
+- [src/builders/furniture/vector-chair/vector-chair.high-profile.ts](../src/builders/furniture/vector-chair/vector-chair.high-profile.ts)
+- [src/builders/furniture/vector-chair/vector-chair.builder.ts](../src/builders/furniture/vector-chair/vector-chair.builder.ts)
+
+### Verification
+
+Source inspection only. GitHub access works through the connector, but the runtime cannot resolve github.com and pnpm is unavailable. Build, formatting, unit tests, Chromium visual suite and screenshot capture remain unverified.

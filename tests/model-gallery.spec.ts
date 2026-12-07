@@ -53,3 +53,34 @@ test('model library discovers registered builders and edits schema controls live
   await expect(houseBuilderControl).toHaveValue('house.cabin');
   expect(pageErrors).toEqual([]);
 });
+
+test('vector chair high profile locks low controls and updates their effective values', async ({ page }) => {
+  await page.route(/https?:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, route => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#buildStatus')).toContainText('WORLD READY', { timeout: 30_000 });
+  await page.locator('#showModelsButton').click();
+  await page.locator('#modelsSearch').fill('Vector chair');
+  await page.locator('[data-builder-id="furniture.chair.vector"] .model-card-content').click();
+  const controls = page.locator('#modelParameters');
+  const toggle = controls.locator('[data-field-path="useHighProfile"] input');
+  const sciFi = controls.locator('[data-field-path="highProfile.sciFi"] input');
+  await controls.locator('details[data-field-path="profile"] summary').click();
+  const detail = controls.locator('[data-field-path="profile.panelDetail"] input');
+  await expect(toggle).not.toBeChecked();
+  await expect(sciFi).toBeDisabled();
+  await expect(detail).toBeEnabled();
+  await toggle.check();
+  await expect(sciFi).toBeEnabled();
+  await expect(detail).toBeDisabled();
+  await sciFi.evaluate(element => {
+    const slider = element as HTMLInputElement;
+    slider.value = '1';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(detail).toHaveValue('0.95');
+  await expect(page.locator('#modelBuildStatus')).toHaveText('MODEL UPDATED', { timeout: 10_000 });
+  await toggle.uncheck();
+  await expect(detail).toBeEnabled();
+  await expect(detail).toHaveValue('0.95');
+  await expect(sciFi).toBeDisabled();
+});

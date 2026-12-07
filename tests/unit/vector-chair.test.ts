@@ -5,8 +5,10 @@ import { disposeRenderResources } from '../../src/core/world/dispose-render-reso
 import { buildVectorChair, vectorChairBuilder } from '../../src/builders/furniture/vector-chair/vector-chair.builder';
 import {
   CHAIR_VECTOR_KEYS, chairProfileExamples, chairProfileFromVector, chairProfileToVector,
-  defaultChairProfile, type ChairProfile,
+  defaultChairProfile, defaultChairHighProfile, CHAIR_HIGH_KEYS, type ChairProfile,
 } from '../../src/builders/furniture/vector-chair/vector-chair.schema';
+
+import { deriveChairProfile } from '../../src/builders/furniture/vector-chair/vector-chair.high-profile';
 
 vi.mock('../../src/core/logging/logger', () => {
   const logger = { child: () => logger, debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -23,6 +25,7 @@ describe('Normalized chair generation', () => {
     const decoded = chairProfileFromVector(vector);
     for (const key of CHAIR_VECTOR_KEYS) expect(decoded[key]).toBeCloseTo(defaultChairProfile[key], 6);
     expect(() => chairProfileFromVector(vector.slice(1))).toThrow();
+    expect(chairProfileFromVector(vector.slice(0, 61)).crest).toBe(defaultChairProfile.crest);
     vector[0] = Number.NaN;
     expect(() => chairProfileFromVector(vector)).toThrow();
     vector[0] = 1.01;
@@ -32,6 +35,8 @@ describe('Normalized chair generation', () => {
   it('produces different support constructions and finite geometry across the full coordinate range', () => {
     const cases: ChairProfile[] = [
       ...Object.values(chairProfileExamples),
+      ...CHAIR_HIGH_KEYS.map(key => deriveChairProfile({ ...defaultChairHighProfile, [key]: 1 })),
+      ...[0.3, 0.5, 0.7, 0.9].map(supportExtension => ({ ...defaultChairProfile, supportExtension })),
       ...Array.from({ length: 6 }, (_, i) => ({ ...defaultChairProfile, baseTopology: (i + 0.5) / 6 })),
       ...Array.from({ length: 4 }, (_, i) => ({ ...defaultChairProfile, backTopology: (i + 0.5) / 4 })),
       chairProfileFromVector(new Float32Array(CHAIR_VECTOR_KEYS.length)),
@@ -59,6 +64,36 @@ describe('Normalized chair generation', () => {
       }
     }
     expect(supportNames.size).toBe(5);
+  });
+
+  it('derives distinct styles, blends independent axes and ignores manual coordinates in high mode', () => {
+    const royal = deriveChairProfile({ ...defaultChairHighProfile, royalty: 1 });
+    const poor = deriveChairProfile({ ...defaultChairHighProfile, poverty: 1 });
+    const sciFi = deriveChairProfile({ ...defaultChairHighProfile, sciFi: 1 });
+    const hybrid = deriveChairProfile({ ...defaultChairHighProfile, royalty: 1, sciFi: 1 });
+    expect(royal.crest).toBeGreaterThan(0.9);
+    expect(poor.backPresence).toBeLessThan(0.2);
+    expect(sciFi.panelDetail).toBeGreaterThan(0.9);
+    expect(hybrid.crest).toBeGreaterThan(0.5);
+    expect(hybrid.panelDetail).toBeGreaterThan(0.5);
+    for (const key of CHAIR_HIGH_KEYS)
+      expect(deriveChairProfile({ ...defaultChairHighProfile, [key]: 1 }))
+        .not.toEqual(deriveChairProfile(defaultChairHighProfile));
+    const highProfile = { ...defaultChairHighProfile, sciFi: 1 };
+    const high = vectorChairBuilder.build({ seed: 42, useHighProfile: true, highProfile, profile: poor }, context());
+    const manual = vectorChairBuilder.build({ seed: 42, useHighProfile: false, highProfile, profile: poor }, context());
+    try {
+      expect(high.properties.profile).toEqual(sciFi);
+      expect(manual.properties.profile).toEqual(poor);
+      expect(high.getObjectByName('vector-chair:shoulder-shell')).toBeDefined();
+      expect(high.getObjectByName('vector-chair:arm-side-panel')).toBeDefined();
+      expect(manual.getObjectByName('vector-chair:tripod-leg')).toBeDefined();
+      expect(manual.getObjectByName('vector-chair:seat-plank')).toBeDefined();
+      expect(manual.getObjectByName('vector-chair:back-shell')).toBeUndefined();
+    } finally {
+      disposeRenderResources(high);
+      disposeRenderResources(manual);
+    }
   });
 
   it('keeps geometry and textures deterministic for equal vectors and seeds', () => {

@@ -16,6 +16,13 @@ export type BuilderDefinition<P extends object = object, O extends WorldObject =
     readonly mode: 'on-demand';
     readonly reason: string;
   };
+  // Optional schema-editor projection for derived inputs. The builder remains responsible
+  // for resolving its own inputs outside the editor.
+  readonly inputEditor?: {
+    readonly resolve: (input: Record<string, unknown>) => Record<string, unknown>;
+    readonly isReadOnly: (input: Record<string, unknown>, path: readonly string[]) => boolean;
+    readonly initiallyExpanded?: readonly string[];
+  };
   readonly build: (input: P, context: BuildContext) => O;
 };
 

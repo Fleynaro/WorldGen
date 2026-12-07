@@ -21,6 +21,16 @@ Import these helpers and examples from `vector-chair.schema.ts` and `vector-chai
 - Finish: upholstery, tuft buttons, piping, trim, ornament, fasteners, emissive accents and three HSL palettes.
 - PBR: frame and upholstery use seeded albedo, bump and roughness maps; clearcoat, metalness, sheen and emissive material parameters remain independent.
 
-Topology selectors are normalized categorical coordinates: base uses six equal intervals and back uses four. A value of one selects the final variant. These selectors and presence thresholds are intentionally discontinuous; not every coordinate applies to every topology. Hues are cyclic and should use shortest-arc interpolation for style blending. The linear example above is merely a baseline; no world-context transformer is implemented yet.
+Topology selectors are normalized categorical coordinates: base uses six equal intervals and back uses four. A value of one selects the final variant. These selectors and presence thresholds are intentionally discontinuous; not every coordinate applies to every topology. Hues are cyclic and should use shortest-arc interpolation for style blending. The linear example above is merely a baseline; the chair-specific high-level transformer is described below; a global world-context transformer is not implemented yet.
 
 This is a visual experiment, not an engineering/physics validator. The seat anchor is a conservative approximation of the sculpted surface. Material maps are procedural, not scanned assets, and decorative details are geometric approximations. The seed controls surface variation and small handmade leg offsets; it does not override explicit feature settings.
+
+## Semantic high profile
+
+Enable **Use high profile** in Model Library. The fifteen semantic coordinates (including Sci-fi, Royalty, Poverty, Antiquity, Comfort, Office and Organic design) drive a pure transformation into the 73-coordinate geometry profile. The generated profile remains visible but locked. Turn the toggle off to edit that last effective profile directly; the semantic values are retained and ignored by geometry. With the toggle off, the numeric API remains fully manual.
+
+Each semantic axis contributes to a sparse subset of low-level features. Conflicting continuous targets are blended by contribution weights, cyclic hues follow the shortest arc, and discrete support/back constructions compete by suitability. No geometry code reads high-level styles. This means a royal sci-fi hybrid is not a separate hardcoded chair builder.
+
+Version 2 appends twelve coordinates to the original 61 without changing their indices. Version 1 numeric and named profiles receive defaults for appended coordinates. New geometry supports plank seats, elliptical seat outlines, deep aprons, tripod legs, rocker rails, crossed supports, slab sides, winged shield backs, split lumbar/shoulder shells, solid arm panels, raised crests, scrolling relief, mechanical panels and footrests. The alternate-support coordinate extends the original six base choices without renumbering them.
+
+The controls do not guarantee literally every possible chair design: this is a procedural family, with finite construction primitives and conditional parameters. In Builder Lab the JSON editor still accepts both profiles, but the build always ignores the low-level input in high mode after schema validation.

@@ -414,6 +414,11 @@ export function setupModelGallery(registry: BuilderRegistry): void {
 
   const renderControls = (entry: ModelEntry): void => {
     parameterList.replaceChildren();
+    const inputEditor = entry.builder.inputEditor;
+    const refreshers: Array<() => void> = [];
+    const syncControls = (): void => {
+      if (inputEditor) refreshers.forEach(refresh => refresh());
+    };
     const fields = describeFields(
       entry.builder.inputSchema as import('../core/schema/schema').ObjectSchema<FieldMap>,
     );
@@ -428,7 +433,9 @@ export function setupModelGallery(registry: BuilderRegistry): void {
       if (schema.kind === 'object' && field.nested) {
         const group = document.createElement('details');
         group.className = 'model-control-group';
-        if (path.length === 1) group.open = path[0] === 'interiorLayout';
+        group.dataset.fieldPath = path.join('.');
+        if (path.length === 1)
+          group.open = path[0] === 'interiorLayout' || (inputEditor?.initiallyExpanded?.includes(path[0]!) ?? false);
         const heading = document.createElement('summary');
         heading.textContent = field.label;
         const children = document.createElement('div');
@@ -447,17 +454,41 @@ export function setupModelGallery(registry: BuilderRegistry): void {
       }
       const fieldRow = document.createElement('label');
       fieldRow.className = 'model-control';
+      fieldRow.dataset.fieldPath = path.join('.');
       const label = document.createElement('span');
       label.className = 'model-control-label';
       label.textContent = field.label;
       label.title = field.description;
       fieldRow.append(label);
       const update = (nextValue: unknown): void => {
-        if (!selectedInput) return;
+        if (!selectedInput || inputEditor?.isReadOnly(selectedInput, path)) return;
         setPath(selectedInput, path, nextValue);
+        if (inputEditor) {
+          selectedInput = inputEditor.resolve(selectedInput);
+          syncControls();
+        }
         scheduleBuild();
       };
       let control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+      const bindProjection = (element: typeof control, output?: HTMLOutputElement): void => {
+        if (!inputEditor) return;
+        refreshers.push(() => {
+          if (!selectedInput) return;
+          const readOnly = inputEditor.isReadOnly(selectedInput, path);
+          const wasReadOnly = element.disabled;
+          element.disabled = readOnly;
+          fieldRow.title = readOnly ? 'Read-only in the current profile mode.' : '';
+          // Update derived values in place without replacing the slider being dragged.
+          if (!readOnly && !wasReadOnly) return;
+          const next = getPath(selectedInput, path);
+          if (element instanceof HTMLInputElement && element.type === 'checkbox') element.checked = Boolean(next);
+          else element.value = String(next ?? '');
+          if (output) {
+            output.value = element.value;
+            output.textContent = element.value;
+          }
+        });
+      };
       if (schema.kind === 'builder-reference') {
         const builderSelect = document.createElement('select');
         builderSelect.className = 'model-control-input';
@@ -506,6 +537,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
             output.textContent = control.value;
             update(Number(control.value));
           });
+          bindProjection(control, output);
           wrapper.append(control, output);
           fieldRow.append(wrapper);
           parent.append(fieldRow);
@@ -539,6 +571,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
         control.value = String(value ?? '');
         control.addEventListener('change', () => update(control.value));
       }
+      bindProjection(control);
       control.classList.add('model-control-input');
       fieldRow.append(control);
       parent.append(fieldRow);
@@ -547,6 +580,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
       const metadata = entry.builder.inputSchema.fields[field.key];
       if (metadata) renderField(field, parameterList, [field.key], metadata.schema);
     });
+    syncControls();
   };
 
   const scheduleBuild = (): void => {
@@ -575,6 +609,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
     selected = entry;
     if (entry.root) entry.root.rotation.set(0, 0, 0);
     selectedInput = cloneBuilderInput(entry.defaults);
+    if (entry.builder.inputEditor) selectedInput = entry.builder.inputEditor.resolve(selectedInput);
     detailTitle.textContent = entry.builder.name;
     detailDescription.textContent = entry.builder.description;
     detailBuilder.textContent = entry.builder.id;
