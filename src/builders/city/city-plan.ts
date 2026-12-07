@@ -65,7 +65,7 @@ export function createCityPlan(options: CityPlanOptions): CityPlan {
   const footprint = Math.max(160, options.footprint);
   const half = footprint * 0.42;
   const complexity = Math.round(Math.max(1, Math.min(5, options.roadComplexity)));
-  const cells = Math.max(3, Math.min(3 + complexity, Math.floor(half * 2 / 44)));
+  const cells = Math.max(3, Math.min(3 + complexity, Math.floor(half * 2 / 51)));
   const spacing = half * 2 / cells;
   const coordinates = () => Array.from({ length: cells + 1 }, (_, i) =>
     -half + i * spacing + (i === 0 || i === cells ? 0 : (random() - 0.5) * spacing * 0.17),
@@ -233,15 +233,20 @@ export function allocateCityLots(
     if (route.roadClass === 'highway' || route.elevated) continue;
     const lengths = polylineLengths(route.points);
     const length = lengths.at(-1) ?? 0;
-    for (let along = 14; along < length - 12; along += 13 / Math.sqrt(density)) {
+    // Start with the middle of each block frontage instead of accidentally skipping short blocks.
+    const step = 13 / Math.pow(density, 0.35);
+    const distances = [length / 2];
+    for (let offset = step; offset < length / 2 - 9; offset += step)
+      distances.push(length / 2 - offset, length / 2 + offset);
+    for (const along of distances) {
       const center = samplePolyline(route.points, lengths, along);
       for (const side of [-1, 1]) {
-        const width = 9 + random() * 6;
-        const depth = 10 + random() * 6;
+        const width = 9 + random() * 5;
+        const depth = 9 + random() * 4;
         // Include podiums, balconies, entrance canopies, and foundation overhangs.
         const envelopeWidth = width * 1.15 + 1.2;
         const envelopeDepth = depth * 1.16 + 3.2;
-        const setback = roadHalfWidth(route) + 2.6 + envelopeDepth / 2;
+        const setback = roadHalfWidth(route) + 2.2 + envelopeDepth / 2;
         const x = center.x - center.dz * side * setback;
         const z = center.z + center.dx * side * setback;
         const radialDistance = Math.hypot(x, z);
@@ -249,10 +254,10 @@ export function allocateCityLots(
         // Local +Z faces the street; local X is parallel to the frontage.
         const yaw = Math.atan2(center.dz * side, -center.dx * side);
         const rect = { x, z, yaw, width: envelopeWidth, depth: envelopeDepth };
-        if (plan.roads.some((r) => footprintHitsPolyline(rect, r.points, roadHalfWidth(r) + 1.1))) continue;
+        if (plan.roads.some((r) => footprintHitsPolyline(rect, r.points, roadHalfWidth(r) + 0.8))) continue;
         if (plan.junctions.some((p) => footprintHitsPoint(rect, p, JUNCTION_CLEARANCE))) continue;
-        if (options.rivers.some((r) => footprintHitsPolyline(rect, r.points, r.width * 1.0 + 2))) continue;
-        if (lots.some((lot) => footprintsOverlap(rect, lotEnvelope(lot), 2))) continue;
+        if (options.rivers.some((r) => footprintHitsPolyline(rect, r.points, r.width * 0.84 + 2))) continue;
+        if (lots.some((lot) => footprintsOverlap(rect, lotEnvelope(lot), 1.5)) continue;
         lots.push({ x, z, yaw, width, depth, envelopeWidth, envelopeDepth,
           district: districtAtDistance(radialDistance, plan.downtownRadius), distanceToDowntown: radialDistance });
       }

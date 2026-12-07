@@ -18,6 +18,12 @@ export const CityBuildingInputSchema = schema.object(
       'Building footprint depth in world units.',
       schema.number({ description: 'Building footprint depth.', minimum: 6, maximum: 44, step: 1 }),
     ),
+    foundationDepth: schema.optional(
+      'Foundation depth',
+      'Depth of the foundation below local ground zero, provided by terrain-aware placement.',
+      schema.number({ description: 'Buried support depth.', minimum: 0.2, maximum: 100, step: 0.05 }),
+      0.2,
+    ),
     floorCount: schema.field(
       'Floors',
       'Number of visible floors above the street.',
@@ -56,6 +62,7 @@ export const CityBuildingPropertiesSchema = BaseObjectPropertiesSchema.extend(
       'Building footprint depth.',
       schema.number({ description: 'Building depth.' }),
     ),
+    foundationDepth: schema.field('Foundation depth', 'Buried foundation depth.', schema.number({ description: 'Support depth.' })),
     floorCount: schema.field('Floors', 'Number of stories.', schema.number({ description: 'Story count.' })),
     height: schema.field(
       'Height',

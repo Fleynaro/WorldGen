@@ -142,6 +142,7 @@ export function createCityBuildingBuilder(architecture: CityArchitecture, id: st
           architecturalType: architecture,
           width: input.width,
           depth: input.depth,
+          foundationDepth: input.foundationDepth ?? 0.2,
           floorCount: floors,
           height: bodyHeight,
           facadeColor: input.facadeColor,
@@ -176,6 +177,15 @@ export function createCityBuildingBuilder(architecture: CityArchitecture, id: st
       body.receiveShadow = true;
       building.add(body);
 
+      // The support stays beneath the level building datum, independently of the facade design.
+      const foundationDepth = input.foundationDepth ?? 0.2;
+      const foundation = new THREE.Mesh(new THREE.BoxGeometry(input.width + 0.25, foundationDepth, input.depth + 0.25), accent);
+      foundation.position.y = -foundationDepth / 2;
+      foundation.name = 'architecture:foundation';
+      foundation.castShadow = true;
+      foundation.receiveShadow = true;
+      building.add(foundation);
+
       if (
         architecture === 'business-center' ||
         architecture === 'theater' ||
@@ -193,10 +203,19 @@ export function createCityBuildingBuilder(architecture: CityArchitecture, id: st
       }
 
       if (architecture === 'detached-house' || architecture === 'warehouse') {
-        const roofHeight = architecture === 'warehouse' ? input.depth * 0.26 : input.depth * 0.34;
-        const ridge = new THREE.Mesh(new THREE.ConeGeometry(input.width * 0.78, roofHeight, 4), roof);
-        ridge.position.y = bodyHeight + roofHeight * 0.43;
-        ridge.rotation.y = Math.PI / 4;
+        // A rectangular gable matches both footprint dimensions (a square cone does not).
+        const roofHeight = Math.min(input.width * 0.34, input.depth * (architecture === 'warehouse' ? 0.22 : 0.32));
+        const w = input.width / 2 + 0.35;
+        const d = input.depth / 2 + 0.35;
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+          -w, 0, -d, w, 0, -d, w, 0, d, -w, 0, d,
+          0, roofHeight, -d, 0, roofHeight, d,
+        ], 3));
+        geometry.setIndex([0, 4, 1, 3, 2, 5, 0, 3, 5, 0, 5, 4, 4, 5, 2, 4, 2, 1, 0, 1, 2, 0, 2, 3]);
+        geometry.computeVertexNormals();
+        const ridge = new THREE.Mesh(geometry, roof);
+        ridge.position.y = bodyHeight;
         ridge.name = `architecture:${architecture}:roof`;
         ridge.castShadow = true;
         building.add(ridge);
