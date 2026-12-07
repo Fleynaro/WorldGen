@@ -1,0 +1,222 @@
+# WorldGen Change History
+
+This log follows the chronological order of the user prompts in the project conversation. Prompt text is rendered faithfully in English to comply with the project's English-only language policy. The original conversation did not provide reliable per-turn timestamps, so entries are numbered instead of assigning dates.
+
+## 01. Create a TypeScript and Three.js World
+
+### User prompt
+
+> Create a TypeScript project that uses Three.js. Install the packages with pnpm and use modern tooling. Make a 3D game with generated terrain, trees, and a small house. Let me fly through the world. Build the game and install all required packages.
+
+### Work completed
+
+- Set up the pnpm-based TypeScript, Vite, and Three.js application.
+- Created the first generated 3D world and basic flight navigation, which later evolved into the schema-driven editor described in entry 04.
+
+### Files
+
+- [package.json](../package.json), [pnpm-workspace.yaml](../pnpm-workspace.yaml), [tsconfig.json](../tsconfig.json), [tsconfig.node.json](../tsconfig.node.json), [vite.config.ts](../vite.config.ts)
+- [index.html](../index.html), [src/main.ts](../src/main.ts), [src/style.css](../src/style.css)
+- [src/viewport/create-renderer.ts](../src/viewport/create-renderer.ts), [src/viewport/flight-controller.ts](../src/viewport/flight-controller.ts)
+
+## 02. Set a Goal
+
+### User prompt
+
+> Set a goal.
+
+### Work completed
+
+- Created a persistent project goal to build the requested Three.js world generator and carry the implementation through to a working result.
+
+### Files
+
+- No project files changed. The goal was recorded in the conversation's goal tracker.
+
+## 03. Add a Git Ignore File
+
+### User prompt
+
+> Create a `.gitignore` file.
+
+### Work completed
+
+- Added ignores for dependencies, build output, caches, local environment files, logs, editor folders, and operating-system metadata.
+
+### Files
+
+- [.gitignore](../.gitignore)
+
+## 04. Rebuild WorldGen as a Schema-Driven Generator
+
+### User prompt
+
+> Rename the package to WorldGen and turn the project into a flexible world generator rather than just a game. Organize builders into their own categorized folders. Each builder must be a typed function with an input schema whose fields have English names and descriptions. Use inherited interfaces and schemas, a shared object base, object and builder kinds, and schemas that describe nested values, methods, method arguments, and builder outputs.
+>
+> Generated world objects should contain geometry, metadata, typed anchors, documented properties, and callable methods. Anchors must support points, visible or invisible polygons and volumes, placement surfaces, and debug visualization. Objects must be copyable with their geometry, metadata, anchors, properties, and methods intact. Builders should compose other builders or existing objects and be discoverable through a runtime registry and a flexible schema-query DSL with nested filters and callback predicates.
+>
+> Build a landscape builder with configurable terrain, seasons, rivers, clearings, mountains, anchors, and an elevation method. Add builders for trails, forests, grass, standalone houses, house placement, tables, and interior furniture placement. Compose these builders through nested landscape parameters. The house must have visible walls, windows, a door, an interior floor anchor, and a real-time door-opening method.
+>
+> The application must generate a seeded world at startup, allow seed changes and regeneration, support flight, and let me select objects to inspect their properties, anchors, and methods. Show normalized numeric methods as sliders. Keep strict TypeScript, English-only project content, and English code comments. First write a thoughtful plan in `docs`, then implement it. Create an English `AGENTS.md` explaining the project, language rules, and important contributor guidance. Use a project-owned schema DSL where types are inferred from schemas.
+
+### Work completed
+
+- Replaced the prototype direction with the `WorldObject`, schema DSL, builder registry, deterministic build context, composer, inspector, flight, selection, anchor debug, and copy architecture.
+- Added the English contributor guide and architecture plan before documenting subsequent feature iterations.
+
+### Files
+
+- [AGENTS.md](../AGENTS.md), [docs/architecture-plan.md](architecture-plan.md), [README.md](../README.md)
+- [package.json](../package.json), [pnpm-workspace.yaml](../pnpm-workspace.yaml), [index.html](../index.html), [src/main.ts](../src/main.ts), [src/style.css](../src/style.css)
+- [src/core/schema/schema.ts](../src/core/schema/schema.ts), [src/core/schema/common.ts](../src/core/schema/common.ts)
+- [src/core/world/world-object.ts](../src/core/world/world-object.ts), [src/core/world/anchor.ts](../src/core/world/anchor.ts)
+- [src/core/builders/build-context.ts](../src/core/builders/build-context.ts), [src/core/builders/builder-registry.ts](../src/core/builders/builder-registry.ts), [src/core/builders/register-default-builders.ts](../src/core/builders/register-default-builders.ts)
+- [src/builders/landscape/landscape.builder.ts](../src/builders/landscape/landscape.builder.ts), [src/builders/landscape/landscape.schema.ts](../src/builders/landscape/landscape.schema.ts), [src/world/default-world.ts](../src/world/default-world.ts)
+- [src/builders/trails/trail.builder.ts](../src/builders/trails/trail.builder.ts), [src/builders/trails/trail.schema.ts](../src/builders/trails/trail.schema.ts)
+- [src/builders/forest/forest.builder.ts](../src/builders/forest/forest.builder.ts), [src/builders/forest/forest.schema.ts](../src/builders/forest/forest.schema.ts)
+- [src/builders/grass/grass.builder.ts](../src/builders/grass/grass.builder.ts), [src/builders/grass/grass.schema.ts](../src/builders/grass/grass.schema.ts)
+- [src/builders/trees/conifer/tree.builder.ts](../src/builders/trees/conifer/tree.builder.ts), [src/builders/trees/conifer/tree.schema.ts](../src/builders/trees/conifer/tree.schema.ts)
+- [src/builders/house/house.builder.ts](../src/builders/house/house.builder.ts), [src/builders/house/house.schema.ts](../src/builders/house/house.schema.ts)
+- [src/builders/house-placement/house-placement.builder.ts](../src/builders/house-placement/house-placement.builder.ts), [src/builders/house-placement/house-placement.schema.ts](../src/builders/house-placement/house-placement.schema.ts)
+- [src/builders/table/table.builder.ts](../src/builders/table/table.builder.ts), [src/builders/table/table.schema.ts](../src/builders/table/table.schema.ts)
+- [src/builders/interior-layout/interior-layout.builder.ts](../src/builders/interior-layout/interior-layout.builder.ts), [src/builders/interior-layout/interior-layout.schema.ts](../src/builders/interior-layout/interior-layout.schema.ts)
+- [src/viewport/create-renderer.ts](../src/viewport/create-renderer.ts), [src/viewport/flight-controller.ts](../src/viewport/flight-controller.ts), [src/viewport/selection-controller.ts](../src/viewport/selection-controller.ts), [src/viewport/anchor-debug-layer.ts](../src/viewport/anchor-debug-layer.ts), [src/ui/inspector.ts](../src/ui/inspector.ts)
+
+## 05. Fix Rivers, Grass, House Selection, GUI, and Anchors
+
+### User prompt
+
+> Fix the following issues: rivers are almost invisible and grass looks buried underground; the house roof is inverted and the selection outline does not match the house rotation; trees must not grow in rivers; trees, grass, sky, and clouds should have separate builders and be selectable; increase GUI text size and organize less important information into tabs or collapsible sections; clicking an object with the left mouse button in flight mode should select it and return to the GUI; label anchors when anchor display is enabled; add a per-anchor highlight toggle button.
+>
+> Set a goal and implement the fixes.
+
+### Work completed
+
+- Improved river-channel visibility, grass placement and density, and river exclusion for vegetation.
+- Rebuilt the house roof panels, made selection outlines follow local object rotation, and added tree-instance selection.
+- Added separate sky and cloud builders, anchor labels and per-anchor highlight toggles, flight-mode selection, and collapsible inspector sections with larger text.
+- Recorded and completed a goal for this feature batch.
+
+### Files
+
+- [src/builders/landscape/landscape.builder.ts](../src/builders/landscape/landscape.builder.ts), [src/builders/landscape/landscape.schema.ts](../src/builders/landscape/landscape.schema.ts)
+- [src/builders/forest/forest.builder.ts](../src/builders/forest/forest.builder.ts), [src/builders/grass/grass.builder.ts](../src/builders/grass/grass.builder.ts), [src/builders/grass/grass.schema.ts](../src/builders/grass/grass.schema.ts)
+- [src/builders/house/house.builder.ts](../src/builders/house/house.builder.ts)
+- [src/builders/sky/sky.builder.ts](../src/builders/sky/sky.builder.ts), [src/builders/clouds/clouds.builder.ts](../src/builders/clouds/clouds.builder.ts)
+- [src/core/schema/common.ts](../src/core/schema/common.ts), [src/core/builders/register-default-builders.ts](../src/core/builders/register-default-builders.ts)
+- [src/core/world/anchor.ts](../src/core/world/anchor.ts), [src/viewport/anchor-debug-layer.ts](../src/viewport/anchor-debug-layer.ts), [src/viewport/selection-controller.ts](../src/viewport/selection-controller.ts)
+- [src/main.ts](../src/main.ts), [src/ui/inspector.ts](../src/ui/inspector.ts), [src/style.css](../src/style.css), [src/viewport/create-renderer.ts](../src/viewport/create-renderer.ts)
+
+### Verification
+
+- `pnpm build` passed. Vite reported a non-blocking bundle-size warning.
+
+## 06. Lower the River and Grass; Add Boats and More Furniture
+
+### User prompt
+
+> The river is too high, the trails are not visible, and the grass is too high. Add boats on rivers with a standalone boat builder and a builder that places boats. Add builders for individual furniture items and one builder that arranges the furniture in the house. Set a goal.
+
+### Work completed
+
+- Lowered the river surface and grass placement height, increased trail width and visibility, and raised trail polygons above the terrain surface.
+- Added a reusable rowboat and a river boat-placement builder, composed by the world generator.
+- Added chair, bed, and cabinet builders and replaced the table-only interior layout with a furniture layout that places all registered furniture types by default.
+- Recorded and completed a goal for this feature batch.
+
+### Files
+
+- [src/builders/landscape/landscape.builder.ts](../src/builders/landscape/landscape.builder.ts)
+- [src/builders/grass/grass.builder.ts](../src/builders/grass/grass.builder.ts)
+- [src/builders/trails/trail.builder.ts](../src/builders/trails/trail.builder.ts), [src/builders/trails/trail.schema.ts](../src/builders/trails/trail.schema.ts), [index.html](../index.html)
+- [src/builders/boats/rowboat/rowboat.builder.ts](../src/builders/boats/rowboat/rowboat.builder.ts), [src/builders/boats/rowboat/rowboat.schema.ts](../src/builders/boats/rowboat/rowboat.schema.ts)
+- [src/builders/boats/placement/boat-placement.builder.ts](../src/builders/boats/placement/boat-placement.builder.ts), [src/builders/boats/placement/boat-placement.schema.ts](../src/builders/boats/placement/boat-placement.schema.ts)
+- [src/builders/furniture/chair/chair.builder.ts](../src/builders/furniture/chair/chair.builder.ts), [src/builders/furniture/chair/chair.schema.ts](../src/builders/furniture/chair/chair.schema.ts)
+- [src/builders/furniture/bed/bed.builder.ts](../src/builders/furniture/bed/bed.builder.ts), [src/builders/furniture/bed/bed.schema.ts](../src/builders/furniture/bed/bed.schema.ts)
+- [src/builders/furniture/cabinet/cabinet.builder.ts](../src/builders/furniture/cabinet/cabinet.builder.ts), [src/builders/furniture/cabinet/cabinet.schema.ts](../src/builders/furniture/cabinet/cabinet.schema.ts)
+- [src/builders/table/table.builder.ts](../src/builders/table/table.builder.ts), [src/builders/table/table.schema.ts](../src/builders/table/table.schema.ts)
+- [src/builders/interior-layout/interior-layout.builder.ts](../src/builders/interior-layout/interior-layout.builder.ts), [src/builders/interior-layout/interior-layout.schema.ts](../src/builders/interior-layout/interior-layout.schema.ts)
+- [src/builders/house/house.builder.ts](../src/builders/house/house.builder.ts), [src/builders/house/house.schema.ts](../src/builders/house/house.schema.ts)
+- [src/core/schema/common.ts](../src/core/schema/common.ts), [src/core/builders/register-default-builders.ts](../src/core/builders/register-default-builders.ts), [docs/architecture-plan.md](architecture-plan.md)
+
+### Verification
+
+- `pnpm build` passed. Vite reported a non-blocking bundle-size warning.
+
+## 07. Houses and Trails Do Not Generate
+
+### User prompt
+
+> The house does not seem to generate for some reason, and neither do the trails.
+
+### Work completed
+
+- Reversed trail polygon winding so the ground-facing surface is rendered from above.
+- Moved trail endpoints toward clearing edges, keeping the centers available for house placement.
+- Expanded house-site sampling across each clearing and adjusted path-clearance checks to allow safe building sites.
+
+### Files
+
+- [src/builders/trails/trail.builder.ts](../src/builders/trails/trail.builder.ts)
+- [src/builders/house-placement/house-placement.builder.ts](../src/builders/house-placement/house-placement.builder.ts)
+
+### Verification
+
+- `pnpm build` passed. A browser inspection was started, then stopped with the physical Escape key before a post-regeneration visual confirmation could be completed.
+
+## 08. Install and Run a Formatter
+
+### User prompt
+
+> Install a formatter and format all of the code.
+
+### Work completed
+
+- Installed Prettier 3.10.2 as a development dependency and configured a consistent project style.
+- Added `pnpm format` and `pnpm format:check` scripts.
+- Formatted the repository's supported source, configuration, markup, style, and documentation files.
+
+### Files
+
+- [.prettierrc.json](../.prettierrc.json), [.prettierignore](../.prettierignore), [package.json](../package.json), [pnpm-lock.yaml](../pnpm-lock.yaml)
+- All formatter-supported files under [src/](../src/), plus [index.html](../index.html), [README.md](../README.md), [AGENTS.md](../AGENTS.md), [docs/architecture-plan.md](architecture-plan.md), [pnpm-workspace.yaml](../pnpm-workspace.yaml), [tsconfig.json](../tsconfig.json), [tsconfig.node.json](../tsconfig.node.json), and [vite.config.ts](../vite.config.ts)
+
+### Verification
+
+- `pnpm format:check` passed.
+- `pnpm build` passed. Vite reported a non-blocking bundle-size warning.
+
+## 09. Make Formatting Mandatory
+
+### User prompt
+
+> In `AGENTS.md`, say that the formatter must always be run.
+
+### Work completed
+
+- Added a contributor rule requiring `pnpm format` after project changes and `pnpm format:check` before finishing.
+- Ran both commands; the repository passed the formatting check.
+
+### Files
+
+- [AGENTS.md](../AGENTS.md)
+
+## 10. Maintain a Prompt-by-Prompt Change History
+
+### User prompt
+
+> Create an English Markdown file in `docs` containing the history of all changes made in this project. Give each section the original prompt, then describe what was done and which files were changed, with links that navigate to those files. Add a separate section for every prompt I sent. Include everything we have already done in this chat. Add this requirement to `AGENTS.md` for all new features and project changes.
+
+### Work completed
+
+- Created this chronological log with one section for each user prompt, faithful English-rendered prompt text, implementation notes, linked file references, and recorded verification.
+- Added a mandatory contributor rule to maintain the history for every feature, bug fix, or other project change.
+
+### Files
+
+- [docs/change-history.md](change-history.md)
+- [AGENTS.md](../AGENTS.md)
+
+### Verification
+
+- `pnpm format` and `pnpm format:check` were run after editing this history and the contributor guide.
