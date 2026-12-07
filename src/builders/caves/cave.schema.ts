@@ -13,8 +13,8 @@ export const CaveSettingsSchema = schema.object(
     spacing: schema.field('Chamber spacing', 'Distance between adjacent chamber centers.', integer('World units.', 12, 18)),
     depth: schema.field('Depth', 'Minimum depth of chambers beneath the local rock ceiling.', integer('World units.', 12, 30)),
     loopDensity: schema.field('Loop density', 'Probability of adding a shortcut to the connected maze.', schema.number({ description: 'Shortcut probability.', minimum: 0, maximum: 0.65, step: 0.05 })),
-    dungeonBuilderId: schema.field('Dungeon builder', 'Registered builder used for an optional ruin inside the cave.', schema.builderReference({ description: 'An underground dungeon interior builder.', builderType: BuilderKind.Structure, outputType: ObjectKind.Dungeon })),
-    dungeon: schema.field('Dungeon ruins', 'Add a constructed ruin in one chamber of each network.', schema.boolean('Enable dungeon ruins.')),
+    dungeonBuilderId: schema.field('Dungeon builder', 'Registered builder used for the rooms of an optional dungeon district.', schema.builderReference({ description: 'An underground dungeon interior builder.', builderType: BuilderKind.Structure, outputType: ObjectKind.Dungeon })),
+    dungeon: schema.field('Dungeon ruins', 'Add a connected constructed district inside each cave network.', schema.boolean('Enable dungeon ruins.')),
   },
   'Seeded underground generation settings.',
 );
@@ -54,8 +54,9 @@ export const DungeonInputSchema = schema.object(
   {
     seed: schema.field('Seed', 'Seed for masonry and relic details.', schema.number({ description: 'Integer seed.', step: 1 })),
     size: schema.field('Size', 'Width of the ruin within the cave chamber.', schema.number({ description: 'World units.', minimum: 3, maximum: 7, step: 0.25 })),
+    variant: schema.field('Room type', 'Architectural purpose of the underground room.', schema.enum(['shrine', 'hall', 'crypt'] as const, 'Dungeon room function.'), 'shrine'),
   },
   'A compact constructed ruin intended for a large cave chamber.',
 );
 export type DungeonInput = Infer<typeof DungeonInputSchema>;
-export const defaultDungeonInput: DungeonInput = { seed: 1987, size: 5 };
+export const defaultDungeonInput: DungeonInput = { seed: 1987, size: 5, variant: 'shrine' };

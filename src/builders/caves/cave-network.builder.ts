@@ -45,6 +45,19 @@ function chamberFloor(volume:CaveVolume,chamber:Chamber):number {
   return chamber.center[1]-chamber.radius*0.6;
 }
 
+/** Find the open vertical interval at an off-center decoration site. */
+function chamberColumn(volume: CaveVolume, x: number, y: number, z: number): [number, number] | undefined {
+  const ix = Math.floor((x-volume.originX)/volume.step);
+  const iz = Math.floor((z-volume.originZ)/volume.step);
+  const middle = Math.floor((y-volume.top)/volume.step);
+  const cells = volumeCells(volume);
+  if (!cells.has(cellKey(ix,middle,iz))) return;
+  let bottom=middle, top=middle;
+  while(cells.has(cellKey(ix,bottom-1,iz))) bottom--;
+  while(cells.has(cellKey(ix,top+1,iz))) top++;
+  return [volume.top+bottom*volume.step,volume.top+(top+1)*volume.step];
+}
+
 export const caveBuilder = defineBuilder<CaveInput,WorldObject>({
   id:'caves.network',
   name:'Underground cave networks',
@@ -63,7 +76,7 @@ export const caveBuilder = defineBuilder<CaveInput,WorldObject>({
     const geometry=terrain.geometry;
     const width=geometry.parameters.width, segments=geometry.parameters.widthSegments;
     const terrainStep=width/segments;
-    const span=Math.max(1,Math.ceil(5/terrainStep));
+    const span=Math.max(1,Math.round(5/terrainStep));
     const subdivision=Math.max(1,Math.ceil(terrainStep/1.15));
     const step=terrainStep/subdivision;
     const half=span*terrainStep/2;
@@ -126,7 +139,7 @@ export const caveBuilder = defineBuilder<CaveInput,WorldObject>({
         for(let x=Math.max(0,opening.ix-range);x<=Math.min(segments,opening.ix+span+range);x++)
           minimum=Math.min(minimum,positions.getY(z*(segments+1)+x));
       const top=minimum-3;
-      const plan=createCavePlan(random,input.mazeSize,input.spacing,input.depth,top,opening.x,opening.z,input.loopDensity);
+      const plan=createCavePlan(random,input.mazeSize,input.spacing,input.depth,top,opening.x,opening.z,input.loopDensity,input.dungeon);
       const volume=rasterizeCave(plan,originX,originZ,top,step,span*subdivision);
       const mesh=new THREE.Mesh(createCaveGeometry(volume,height),rockMaterial);
       mesh.name='caves:rock-shell:'+index;
@@ -154,6 +167,7 @@ export const caveBuilder = defineBuilder<CaveInput,WorldObject>({
         stone.rotation.set(random.next(),random.next()*6,random.next());
         world.add(stone);
       }
+      let dungeonRoom=0;
       for(let i=0;i<plan.chambers.length;i++) {
         const chamber=plan.chambers[i]!;
         const [x,y,z]=chamber.center;
@@ -165,7 +179,8 @@ export const caveBuilder = defineBuilder<CaveInput,WorldObject>({
         });
         if (chamber.dungeon&&input.dungeon&&context.registry) {
           const ruin=context.registry.resolve({id:input.dungeonBuilderId,builderType:BuilderKind.Structure,outputType:ObjectKind.Dungeon})
-            .build({seed:random.integer(0,0x7fffffff),size:4.5},context.child('dungeon-'+index));
+            .build({seed:random.integer(0,0x7fffffff),size:4.5,variant:dungeonRoom===0?'shrine':dungeonRoom%2?'crypt':'hall'},context.child('dungeon-'+index+'-'+i));
+          dungeonRoom++;
           ruin.position.set(x,floor,z);
           world.add(ruin);
         } else if(i%3===0) {
@@ -177,8 +192,31 @@ export const caveBuilder = defineBuilder<CaveInput,WorldObject>({
             world.add(crystal);
           }
         }
+        if (!chamber.dungeon && i!==plan.entrance && i%2===0) {
+          // Mineral formations are kept off the chamber centerline and sized by local clearance.
+          for (const hanging of [false,true]) {
+            const angle=random.range(0,Math.PI*2);
+            const px=x+Math.cos(angle)*chamber.radius*0.53;
+            const pz=z+Math.sin(angle)*chamber.radius*0.53;
+            const interval=chamberColumn(volume,px,y,pz);
+            if (!interval || interval[1]-interval[0]<3.5) continue;
+            const length=Math.min(random.range(0.65,1.9),(interval[1]-interval[0])*0.23);
+            const radius=random.range(0.17,0.43);
+            const profile=[new THREE.Vector2(radius,0)];
+            for(let ring=1;ring<6;ring++){
+              const t=ring/6;
+              profile.push(new THREE.Vector2(radius*(1-t)*random.range(0.75,1.12),length*t));
+            }
+            profile.push(new THREE.Vector2(0,length));
+            const formation=new THREE.Mesh(new THREE.LatheGeometry(profile,10),entranceStone);
+            formation.name=hanging?'cave:stalactite':'cave:stalagmite';
+            formation.position.set(px,hanging?interval[1]+0.08:interval[0]-0.08,pz);
+            if(hanging) formation.rotation.z=Math.PI;
+            world.add(formation);
+          }
+        }
         // A small fixed light budget avoids adding a point light to every chamber.
-        if(i===plan.entrance||chamber.dungeon) {
+        if(i===plan.entrance||(chamber.dungeon&&dungeonRoom===1)) {
           const light=new THREE.PointLight(chamber.dungeon?'#f4c68b':'#b5e8d9',45,17,2);
           light.position.set(x,y+1,z);
           world.add(light);

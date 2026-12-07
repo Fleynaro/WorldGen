@@ -17,11 +17,15 @@ the flight camera into the first entrance chamber; WASD and Space/Q explore the 
 The flight controller samples the same occupancy representation to prevent moving through underground
 rock, with small substeps and a reduced underground flight speed.
 
-The separate registered dungeon builder adds a compact masonry shrine and a treasure placement
-anchor. Additional builders may use the chamber floor and entrance anchors. The network publishes
+A connected district of up to four chambers far from the entrance is optionally generated on one level.
+Rectangular rooms and flat-roofed corridors are part of the same air volume; their angular dressed stone
+is distinct from smooth natural rock. The separate registered dungeon builder furnishes shrines, halls,
+and crypts, including a treasure placement anchor. Natural chambers also contain off-center mineral
+formations. Additional builders may use the chamber floor and entrance anchors. The network publishes
 its graph and the landscape publishes serializable cave volumes for navigation.
 
 Limitations: shafts are vertical and intended for the current free-flight editor; walking physics,
 mining, dynamic terrain edits, flowing underground water and independently stacked maze layers
 are not implemented. The terrain-bound network must be regenerated rather than copied independently.
-The collision proxy is conservative voxel occupancy rather than an exact mesh collider.
+The collision proxy is conservative voxel occupancy rather than an exact mesh collider; decorative props
+are not separate flight colliders.

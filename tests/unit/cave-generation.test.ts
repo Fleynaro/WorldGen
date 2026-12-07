@@ -32,6 +32,27 @@ describe('volumetric caves', () => {
     expect(reached.size).toBe(tree.chambers.length);
   });
 
+  it('constructs a connected district on one underground level and supports natural-only caves', () => {
+    const plan = createCavePlan(createRandom(1987), 5, 14, 12, 0, 0, 0, 0.22);
+    const rooms = plan.chambers.map((chamber,i)=>chamber.dungeon?i:-1).filter((i)=>i>=0);
+    expect(rooms.length).toBeGreaterThanOrEqual(2);
+    expect(rooms).not.toContain(plan.entrance);
+    expect(new Set(rooms.map((i)=>plan.chambers[i]!.center[1])).size).toBe(1);
+    const reached = new Set([rooms[0]!]);
+    for (let i=0;i<rooms.length;i++)
+      for (const [a,b] of plan.passages) {
+        if (rooms.includes(a)&&rooms.includes(b)) {
+          if (reached.has(a)) reached.add(b);
+          if (reached.has(b)) reached.add(a);
+        }
+      }
+    expect(reached.size).toBe(rooms.length);
+    expect(rasterizeCave(plan,-3,-3,0,1,6).masonryCells.length).toBeGreaterThan(0);
+    const natural=createCavePlan(createRandom(1987),5,14,12,0,0,0,0.22,false);
+    expect(natural.chambers.some((room)=>room.dungeon)).toBe(false);
+    expect(rasterizeCave(natural,-3,-3,0,1,6).masonryCells).toHaveLength(0);
+  });
+
   it('rasterizes one connected air volume reachable from the open shaft', () => {
     const plan=createCavePlan(createRandom(8),5,14,12,0,0,0,0.2);
     const volume=rasterizeCave(plan,-3,-3,0,1,6);

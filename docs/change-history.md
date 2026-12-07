@@ -831,6 +831,7 @@ Add normal procedural caves and dungeons to terrain with rivers, with Minecraft-
 - Registered cave and dungeon builders with typed settings, graph metadata, chamber and entrance anchors, and a relic altar anchor.
 - Integrated safe entrance placement after trails/houses, vegetation exclusions, Woodland Retreat controls and underground flight with collision and lighting.
 - Added Builder Lab fixtures, algorithm/integration tests, and architecture documentation.
+- Extended the cave graph with an optional connected masonry district, separate shrine/hall/crypt variants, and natural stalactite/stalagmite details.
 
 ### Files
 
@@ -857,4 +858,4 @@ Add normal procedural caves and dungeons to terrain with rivers, with Minecraft-
 
 ### Verification
 
-Source inspection and GitHub integration. Local GitHub DNS access is unavailable and pnpm is not installed; the production build, formatting, Vitest and Chromium visual suite have not been run in this environment. No screenshots were generated.
+Source inspection and GitHub integration. A standalone execution of the cave-plan algorithm with TypeScript annotations removed checked six-neighbor air connectivity and chamber reachability across 36 seed/maze-size/voxel-step combinations (594,034 total air cells, no failures). Local GitHub DNS access is unavailable and pnpm is not installed; the production build, formatting, Vitest and Chromium visual suite have not been run in this environment. No screenshots were generated.

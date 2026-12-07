@@ -12,7 +12,7 @@ export const decodeCell = (key: string): [number, number, number] => {
 };
 
 /** First construct a spanning tree, then add optional loops. No room is isolated. */
-export function createCavePlan(random: RandomSource, size: number, spacing: number, depth: number, top: number, x: number, z: number, loopDensity: number): CavePlan {
+export function createCavePlan(random: RandomSource, size: number, spacing: number, depth: number, top: number, x: number, z: number, loopDensity: number, includeDungeon = true): CavePlan {
   size = Math.round(size);
   const middle = Math.floor(size / 2);
   const entrance = middle * size + middle;
@@ -25,9 +25,6 @@ export function createCavePlan(random: RandomSource, size: number, spacing: numb
     radius: random.range(3.15, 4.5),
     dungeon: false,
   }));
-  const dungeon = chambers[size * size - 1]!;
-  dungeon.radius = 5;
-  dungeon.dungeon = true;
   const neighbors = (i: number): number[] => [
     ...(i % size > 0 ? [i - 1] : []),
     ...(i % size < size - 1 ? [i + 1] : []),
@@ -59,6 +56,37 @@ export function createCavePlan(random: RandomSource, size: number, spacing: numb
   for (let a = 0; a < chambers.length; a++)
     for (const b of neighbors(a))
       if (a < b && random.next() < loopDensity) add(a, b);
+  if (includeDungeon) {
+    // Select a connected group at the end of a long route, not isolated decorative rooms.
+    const links = Array.from({ length: chambers.length }, () => [] as number[]);
+    for (const [a, b] of passages) {
+      links[a]!.push(b);
+      links[b]!.push(a);
+    }
+    const parent = new Map<number, number>();
+    const queue = [entrance];
+    parent.set(entrance, entrance);
+    for (let i = 0; i < queue.length; i++) {
+      for (const next of links[queue[i]!]!) {
+        if (parent.has(next)) continue;
+        parent.set(next, queue[i]!);
+        queue.push(next);
+      }
+    }
+    const district: number[] = [];
+    let current = queue[queue.length - 1]!;
+    while (current !== entrance && district.length < 4) {
+      district.push(current);
+      current = parent.get(current)!;
+    }
+    const level = Math.min(...district.map((i) => chambers[i]!.center[1]));
+    for (const i of district) {
+      const chamber = chambers[i]!;
+      chamber.center = [chamber.center[0], level, chamber.center[2]];
+      chamber.radius = 5;
+      chamber.dungeon = true;
+    }
+  }
   return { chambers, passages, entrance };
 }
 
@@ -69,6 +97,7 @@ export type CaveVolume = {
   step: number;
   shaftCells: number;
   cells: string[];
+  masonryCells: string[];
 };
 
 export const SHAFT_STRETCH = 3;
@@ -85,7 +114,8 @@ export function volumeCells(volume: CaveVolume): Set<string> {
 /** Rasterize only the bounding boxes of rooms and passages, not the entire world. */
 export function rasterizeCave(plan: CavePlan, originX: number, originZ: number, top: number, step: number, shaftCells: number): CaveVolume {
   const cells = new Set<string>();
-  function capsule(a: Point, b: Point, radius: number, room = false): void {
+  const masonryCells = new Set<string>();
+  function capsule(a: Point, b: Point, radius: number, room = false, masonry = false): void {
     const dx = b[0] - a[0];
     const dy = b[1] - a[1];
     const dz = b[2] - a[2];
@@ -106,13 +136,27 @@ export function rasterizeCave(plan: CavePlan, originX: number, originZ: number, 
           const distance = Math.hypot(px-a[0]-dx*t, py-a[1]-dy*t, pz-a[2]-dz*t);
           // The small continuous perturbation preserves a generous connected core.
           const noise = 0.28 * Math.sin(px * 0.81 + py * 0.48) * Math.cos(pz * 0.73 - py * 0.31);
-          if (distance < radius + noise && (!room || py > a[1] - radius * 0.72)) cells.add(cellKey(x,y,z));
+          const horizontalDistance = room
+            ? Math.max(Math.abs(px-a[0]), Math.abs(pz-a[2]))
+            : Math.hypot(px-a[0]-dx*t,pz-a[2]-dz*t);
+          const inside = masonry
+            ? horizontalDistance < radius * 0.78 && py >= a[1]-2.8 && py <= a[1]+3
+            : distance < radius + noise && (!room || py > a[1] - radius * 0.72);
+          if (inside) {
+            const key = cellKey(x,y,z);
+            cells.add(key);
+            if (masonry) masonryCells.add(key);
+          }
         }
   }
-  for (const chamber of plan.chambers) capsule(chamber.center, chamber.center, chamber.radius, true);
+  for (const chamber of plan.chambers) capsule(chamber.center, chamber.center, chamber.radius, true, chamber.dungeon);
   for (const [a,b] of plan.passages) {
     const start = plan.chambers[a]!.center;
     const end = plan.chambers[b]!.center;
+    if (plan.chambers[a]!.dungeon && plan.chambers[b]!.dungeon) {
+      capsule(start, end, 3.15, false, true);
+      continue;
+    }
     // Bend the tunnel halfway between rooms rather than extruding a straight corridor.
     const middle: Point = [(start[0]+end[0])/2 + (end[2]-start[2])*0.12, (start[1]+end[1])/2 - 0.65, (start[2]+end[2])/2 - (end[0]-start[0])*0.12];
     capsule(start, middle, 2.55);
@@ -124,7 +168,7 @@ export function rasterizeCave(plan: CavePlan, originX: number, originZ: number, 
   for (let y = bottom; y < 0; y++)
     for (let z = 0; z < shaftCells; z++)
       for (let x = 0; x < shaftCells; x++) cells.add(cellKey(x,y,z));
-  const volume = { originX, originZ, top, step, shaftCells, cells: [...cells] };
+  const volume = { originX, originZ, top, step, shaftCells, cells: [...cells], masonryCells: [...masonryCells] };
   cellCache.set(volume, cells);
   return volume;
 }

@@ -14,6 +14,8 @@ const faces: { direction: GridPoint; corners: readonly GridPoint[] }[] = [
 /** Extract the union boundary, never the intersecting walls of independent tubes. */
 export function createCaveGeometry(volume: CaveVolume, heightAt: (x: number,z: number) => number): THREE.BufferGeometry {
   const cells = volumeCells(volume);
+  const masonry = new Set(volume.masonryCells);
+  const masonryVertices: boolean[] = [];
   const vertices: THREE.Vector3[] = [];
   const gridVertices: GridPoint[] = [];
   const indices: number[] = [];
@@ -29,6 +31,10 @@ export function createCaveGeometry(volume: CaveVolume, heightAt: (x: number,z: n
     const py = y >= -SHAFT_STRETCH ? shaftWorldY(volume,y,heightAt(px,pz)) : volume.top+y*volume.step;
     vertices.push(new THREE.Vector3(px,py,pz));
     gridVertices.push([x,y,z]);
+    let constructed = false;
+    for (const dx of [-1,0]) for (const dy of [-1,0]) for (const dz of [-1,0])
+      if (masonry.has(cellKey(x+dx,y+dy,z+dz))) constructed = true;
+    masonryVertices.push(constructed);
     adjacency.push(new Set());
     vertexIds.set(key,id);
     return id;
@@ -53,7 +59,7 @@ export function createCaveGeometry(volume: CaveVolume, heightAt: (x: number,z: n
   const original = vertices.map((v) => v.clone());
   for (let pass=0;pass<2;pass++) {
     const updated = vertices.map((v,i) => {
-      if (gridVertices[i]![1] >= -SHAFT_STRETCH || !adjacency[i]!.size) return v.clone();
+      if (masonryVertices[i] || gridVertices[i]![1] >= -SHAFT_STRETCH || !adjacency[i]!.size) return v.clone();
       const average = new THREE.Vector3();
       for (const neighbor of adjacency[i]!) average.add(vertices[neighbor]!);
       average.multiplyScalar(1/adjacency[i]!.size);
@@ -67,10 +73,18 @@ export function createCaveGeometry(volume: CaveVolume, heightAt: (x: number,z: n
   const colors: number[] = [];
   const stone = new THREE.Color();
   const lighterStone = new THREE.Color('#90816b');
-  for (const v of vertices) {
+  const dressedStone = new THREE.Color('#827d72');
+  for (let i=0;i<vertices.length;i++) {
+    const v=vertices[i]!;
     const layer = Math.sin(v.y*1.6 + Math.sin(v.x*0.19)*1.3);
     const grit = Math.sin(v.x*2.1+v.z*1.7)*Math.cos(v.y*2.9-v.z);
     stone.set('#625d52').lerp(lighterStone,0.34+layer*0.18+grit*0.12);
+    if (masonryVertices[i]) {
+      // Alternating courses distinguish constructed rooms from the organic rock shell.
+      const course = Math.floor(v.y / 0.85);
+      const block = Math.floor((v.x+v.z+(course%2)*0.7)/1.4);
+      stone.copy(dressedStone).multiplyScalar(0.83+0.15*Math.sin(course*13.2+block*7.8));
+    }
     colors.push(stone.r,stone.g,stone.b);
   }
   const geometry = new THREE.BufferGeometry();
