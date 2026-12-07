@@ -558,3 +558,28 @@ This log follows the chronological order of the user prompts in the project conv
 
 - `pnpm build` passed with strict TypeScript checks and a production bundle. Vite reports its existing advisory that the main bundle exceeds 500 kB.
 - `pnpm format` and `pnpm format:check` passed.
+
+## 2026-12-07 — River, trail, and footbridge surface corrections
+
+### Request
+
+Fix misaligned and uneven footbridges, elevated ribbon-like rivers, and flat ribbon-like trails. Use English code comments and commit the fixes.
+
+### Work completed
+
+- Carved a submerged riverbed and blended banks around a shared water datum; added procedural water normals and a partially transparent physical material. Boats and both bridge consumers now use the same datum.
+- Sampled the actual triangulated terrain for placement, and increased terrain resolution for narrow channels within a bounded grid budget.
+- Fitted wooden crossings to their dry approach endpoints and matched the trail width and cross-section at both ends. Smoothed the deck profile and aligned planks and rails to its slope.
+- Added tessellated trail surfaces, deterministic ground texture and softened irregular edges.
+
+### Files
+
+- [Landscape builder](../src/builders/landscape/landscape.builder.ts), [landscape schema](../src/builders/landscape/landscape.schema.ts)
+- [Trail builder](../src/builders/trails/trail.builder.ts), [trail material](../src/builders/trails/trail-material.ts)
+- [Wooden bridge](../src/builders/bridges/wooden/bridge.builder.ts), [bridge schema](../src/builders/bridges/wooden/bridge.schema.ts)
+- [Boat placement](../src/builders/boats/placement/boat-placement.builder.ts), [city roads](../src/builders/city/roads/road-network.builder.ts)
+- [Change history](change-history.md)
+
+### Verification
+
+- Source inspection only. The editing environment has GitHub API access but cannot resolve GitHub from the local shell and has no pnpm installation. Build, formatting, unit tests, and browser visual tests remain to be run; screenshots were not refreshed. Local GUI logs and logs/worldgen.log were not accessible.

@@ -11,7 +11,7 @@ export const BridgeBuilderInputSchema = schema.object(
     length: schema.field(
       'Length',
       'Length of the bridge deck along the crossing.',
-      schema.number({ description: 'Overall deck length.', minimum: 2, maximum: 80, step: 0.5 }),
+      schema.number({ description: 'Overall deck length.', minimum: 2, maximum: 1300, step: 0.5 }),
     ),
     width: schema.field(
       'Width',

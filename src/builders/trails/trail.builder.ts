@@ -6,6 +6,7 @@ import { WorldObject } from '../../core/world/world-object';
 import { AnchorKind } from '../../core/world/anchor';
 import { schema } from '../../core/schema/schema';
 import { landscapeHeightAt, getTerrainData, landscapeWaterLevel } from '../landscape/landscape.builder';
+import { createTrailTexture } from './trail-material';
 import { TrailBuilderInputSchema, type TrailBuilderInput } from './trail.schema';
 import { BaseObjectPropertiesSchema } from '../../core/schema/common';
 
@@ -66,9 +67,14 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
     });
     const palette = new THREE.MeshStandardMaterial({
       color: materials[input.material],
+      map: createTrailTexture(input.seed, input.material),
       roughness: 0.98,
-      emissive: '#3b3422',
-      emissiveIntensity: 0.08,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
     const clearings = terrain.clearings;
     const trailRoutes: { x: number; z: number }[][] = [];
@@ -96,66 +102,174 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
         );
       }
       const curve = new THREE.CatmullRomCurve3(controls);
-      const sampleCount = Math.max(input.segments * 2, 24);
+      // Sample by distance, not spline parameter, so narrow rivers and terrain cells cannot be skipped.
+      const sampleCount = Math.max(input.segments * 2, 24, Math.ceil(curve.getLength() / 0.75));
       const leftEdge: (readonly [number, number, number])[] = [];
       const rightEdge: (readonly [number, number, number])[] = [];
-      const sampled: { x: number; z: number; y: number }[] = [];
-      for (let index = 0; index <= sampleCount; index++) {
-        const point = curve.getPoint(index / sampleCount);
-        const y = landscapeHeightAt(landscape, point.x, point.z) + 1.05;
-        sampled.push({ x: point.x, z: point.z, y });
-      }
-      const crossingSamples = new Array<boolean>(sampled.length).fill(false);
-      const crossings: { riverIndex: number; startIndex: number; endIndex: number }[] = [];
-      terrain.rivers.forEach((river, riverIndex) => {
-        let startIndex = -1;
-        for (let index = 0; index <= sampled.length; index++) {
-          const point = sampled[index];
-          const touchesRiver =
-            point !== undefined &&
+      const surfaceOffset = 0.09;
+      const sampled = Array.from({ length: sampleCount + 1 }, (_, index) => {
+        const point = curve.getPointAt(index / sampleCount);
+        return { x: point.x, z: point.z, y: landscapeHeightAt(landscape, point.x, point.z) + surfaceOffset };
+      });
+      const crossingSamples = sampled.map((point) =>
+        terrain.rivers.some(
+          (river) =>
             nearestRiverPoint(point.x, point.z, river.points).distance <=
-              river.width * 0.5 + input.width * 0.5 + 0.9;
-          if (touchesRiver) {
-            crossingSamples[index] = true;
-            if (startIndex < 0) startIndex = index;
-          } else if (startIndex >= 0) {
-            if (index - startIndex >= 2) crossings.push({ riverIndex, startIndex, endIndex: index - 1 });
-            startIndex = -1;
+            river.width * 0.58 + input.width * 0.5 + 0.9,
+        ),
+      );
+      // Merge adjacent wet runs with no usable dry approach between them.
+      for (let index = 1; index < sampleCount; index++) {
+        if (crossingSamples[index - 1] && (crossingSamples[index + 1] || crossingSamples[index + 2]))
+          crossingSamples[index] = true;
+      }
+      const seams = new Map<number, { dx: number; dz: number; width: number; y: number }>();
+      for (let index = 0; index <= sampleCount; index++) {
+        if (!crossingSamples[index]) continue;
+        const first = index;
+        while (index < sampleCount && crossingSamples[index + 1]) index++;
+        const last = index;
+        if (first === 0 || last === sampleCount || !context.registry) {
+          context.logger.warn({ route, first, last }, 'Crossing has no complete dry approaches or bridge registry');
+          continue;
+        }
+        const startIndex = first - 1;
+        const endIndex = last + 1;
+        const startBank = sampled[startIndex]!;
+        const endBank = sampled[endIndex]!;
+        const length = Math.hypot(endBank.x - startBank.x, endBank.z - startBank.z);
+        if (length < 2) continue;
+        const dx = (endBank.x - startBank.x) / length;
+        const dz = (endBank.z - startBank.z) / length;
+        const width = Math.max(1.5, input.width);
+        const bankHeight = (bank: { x: number; z: number }): number => {
+          let y = -Infinity;
+          for (let column = 0; column <= 8; column++) {
+            const offset = (column / 8 - 0.5) * width;
+            y = Math.max(y, landscapeHeightAt(landscape, bank.x - dz * offset, bank.z + dx * offset));
+          }
+          return y + surfaceOffset;
+        };
+        const startHeight = bankHeight(startBank);
+        const endHeight = bankHeight(endBank);
+        const centerHeight = Math.max((startHeight + endHeight) / 2, landscapeWaterLevel(landscape) + 0.75);
+        const definition = context.registry.resolve({
+          id: input.bridgeBuilderId,
+          builderType: BuilderKind.Structure,
+          outputType: ObjectKind.Bridge,
+        });
+        const bridge = definition.build(
+          {
+            seed: input.seed + route * 101 + first,
+            length,
+            width,
+            centerHeight,
+            startBankHeight: startHeight,
+            endBankHeight: endHeight,
+            deckThickness: 0.24,
+            railHeight: 0.78,
+            boardSpacing: 0.04,
+            woodColor: '#795335',
+          },
+          context.child(`bridge-${route + 1}-${first}`),
+        );
+        // The bridge's local +/- Z endpoints are exactly the two dry trail cross-sections.
+        bridge.position.set((startBank.x + endBank.x) / 2, 0, (startBank.z + endBank.z) / 2);
+        bridge.rotation.y = Math.atan2(dx, dz);
+        bridge.name = `trail:bridge:${route + 1}:${first}`;
+        paths.add(bridge);
+        seams.set(startIndex, { dx, dz, width, y: startHeight });
+        seams.set(endIndex, { dx, dz, width, y: endHeight });
+        // Keep the semantic path and vegetation exclusion corridor on the actual bridge chord.
+        for (let i = first; i <= last; i++) {
+          const t = (i - startIndex) / (endIndex - startIndex);
+          sampled[i] = {
+            x: THREE.MathUtils.lerp(startBank.x, endBank.x, t),
+            z: THREE.MathUtils.lerp(startBank.z, endBank.z, t),
+            y: THREE.MathUtils.lerp(startHeight, endHeight, t) +
+              4 * t * (1 - t) * (centerHeight - (startHeight + endHeight) / 2),
+          };
+        }
+        context.logger.info({ route, length, width, startHeight, endHeight, centerHeight }, 'Trail crossing fitted to bank endpoints');
+      }
+
+      // Each cross-section follows the ground independently across the trail width.
+      // The last rows blend to a level cross-section at the bridge entrance.
+      const columns = 8;
+      const rows: { positions: number[]; uv: number[]; colors: number[] }[] = [];
+      for (let index = 0; index <= sampleCount; index++) {
+        const point = sampled[index]!;
+        const before = sampled[Math.max(0, index - 1)]!;
+        const after = sampled[Math.min(sampleCount, index + 1)]!;
+        const tangent = new THREE.Vector2(after.x - before.x, after.z - before.z).normalize();
+        let dx = tangent.x;
+        let dz = tangent.y;
+        let width = input.width;
+        let nearestSeam: { dx: number; dz: number; width: number; y: number } | undefined;
+        let blend = 0;
+        for (const [seamIndex, seam] of seams) {
+          const distance = Math.hypot(point.x - sampled[seamIndex]!.x, point.z - sampled[seamIndex]!.z);
+          const weight = 1 - THREE.MathUtils.smoothstep(distance, 0, Math.max(3, input.width));
+          if (weight > blend && Math.abs(index - seamIndex) <= Math.ceil(Math.max(3, input.width) / 0.3)) {
+            blend = weight;
+            nearestSeam = seam;
           }
         }
-      });
-
-      const allLeft: (readonly [number, number, number])[] = [];
-      const allRight: (readonly [number, number, number])[] = [];
-      sampled.forEach((point, index) => {
-        const tangent = curve.getTangent(index / sampleCount);
-        const halfWidth = input.width * 0.5;
-        const px = -tangent.z * halfWidth;
-        const pz = tangent.x * halfWidth;
-        const left = [point.x + px, point.y, point.z + pz] as const;
-        const right = [point.x - px, point.y, point.z - pz] as const;
-        allLeft.push(left);
-        allRight.push(right);
-        if (index === 0 || index === sampleCount || index % Math.ceil(sampleCount / 7) === 0) {
-          leftEdge.push(left);
-          rightEdge.push(right);
+        if (nearestSeam) {
+          dx = THREE.MathUtils.lerp(dx, nearestSeam.dx, blend);
+          dz = THREE.MathUtils.lerp(dz, nearestSeam.dz, blend);
+          const magnitude = Math.hypot(dx, dz) || 1;
+          dx /= magnitude;
+          dz /= magnitude;
+          width = THREE.MathUtils.lerp(width, nearestSeam.width, blend);
         }
-      });
+        const row = { positions: [] as number[], uv: [] as number[], colors: [] as number[] };
+        for (let column = 0; column <= columns; column++) {
+          const across = (column / columns) * 2 - 1;
+          const ragged = 1 + (1 - blend) * Math.abs(across) *
+            (0.06 * Math.sin(index * 0.39 + route) + 0.04 * Math.sin(index * 1.17 + column));
+          const offset = across * width * 0.5 * ragged;
+          const x = point.x - dz * offset;
+          const z = point.z + dx * offset;
+          const ground = landscapeHeightAt(landscape, x, z) + surfaceOffset;
+          const y = nearestSeam ? THREE.MathUtils.lerp(ground, nearestSeam.y, blend) : ground;
+          row.positions.push(x, y, z);
+          row.uv.push(x / 3.5, z / 3.5);
+          const shade = 0.88 + 0.12 * Math.cos(across * Math.PI * 0.5);
+          const opacity = THREE.MathUtils.lerp(1 - THREE.MathUtils.smoothstep(Math.abs(across), 0.66, 1), 1, blend);
+          row.colors.push(shade, shade, shade, opacity);
+          if (index === 0 || index === sampleCount || index % Math.ceil(sampleCount / 24) === 0 || seams.has(index)) {
+            if (column === 0) leftEdge.push([x, y, z]);
+            if (column === columns) rightEdge.push([x, y, z]);
+          }
+        }
+        rows.push(row);
+      }
 
       let dryStart = -1;
       const addDryRun = (startIndex: number, endIndex: number): void => {
         if (endIndex - startIndex < 1) return;
         const positions: number[] = [];
+        const uv: number[] = [];
+        const colors: number[] = [];
         const indices: number[] = [];
         for (let index = startIndex; index <= endIndex; index++) {
-          positions.push(...allLeft[index]!, ...allRight[index]!);
+          const row = rows[index]!;
+          positions.push(...row.positions);
+          uv.push(...row.uv);
+          colors.push(...row.colors);
           if (index < endIndex) {
-            const offset = (index - startIndex) * 2;
-            indices.push(offset, offset + 2, offset + 1, offset + 1, offset + 2, offset + 3);
+            for (let column = 0; column < columns; column++) {
+              const a = (index - startIndex) * (columns + 1) + column;
+              const b = a + columns + 1;
+              indices.push(a, a + 1, b, a + 1, b + 1, b);
+            }
           }
         }
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
         geometry.setIndex(indices);
         geometry.computeVertexNormals();
         const mesh = new THREE.Mesh(geometry, palette);
@@ -172,71 +286,6 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
       });
       if (dryStart >= 0) addDryRun(dryStart, sampled.length - 1);
 
-      const routeStep =
-        sampled.slice(1).reduce((total, point, index) => {
-          const previous = sampled[index]!;
-          return total + Math.hypot(point.x - previous.x, point.z - previous.z);
-        }, 0) / Math.max(1, sampled.length - 1);
-      crossings.forEach(({ riverIndex, startIndex, endIndex }, crossingIndex) => {
-        const first = sampled[startIndex]!;
-        const last = sampled[endIndex]!;
-        const startBank = sampled[Math.max(0, startIndex - 1)]!;
-        const endBank = sampled[Math.min(sampled.length - 1, endIndex + 1)]!;
-        const midpointIndex = Math.floor((startIndex + endIndex) / 2);
-        const center = sampled[midpointIndex]!;
-        const waterElevation = landscapeWaterLevel(landscape);
-        const bridgeLength = Math.max(
-          input.width * 1.8,
-          Math.hypot(last.x - first.x, last.z - first.z) + routeStep * 2.2,
-        );
-        if (!context.registry) {
-          context.logger.warn(
-            { routeIndex: route + 1, riverIndex: riverIndex + 1 },
-            'River crossing skipped because no builder registry is available',
-          );
-          return;
-        }
-        const bridgeDefinition = context.registry.resolve({
-          id: input.bridgeBuilderId,
-          builderType: BuilderKind.Structure,
-          outputType: ObjectKind.Bridge,
-        });
-        const bridge = bridgeDefinition.build(
-          {
-            seed: input.seed + route * 101 + crossingIndex,
-            length: bridgeLength,
-            width: input.width + 0.8,
-            centerHeight: waterElevation + 0.42,
-            startBankHeight: startBank.y,
-            endBankHeight: endBank.y,
-            deckThickness: 0.24,
-            railHeight: 0.78,
-            boardSpacing: 0.12,
-            woodColor: '#795335',
-          },
-          context.child(`bridge-${route + 1}-${crossingIndex + 1}`),
-        );
-        const tangent = curve.getTangent(midpointIndex / sampleCount);
-        bridge.position.set(center.x, 0, center.z);
-        bridge.rotation.y = Math.atan2(tangent.x, tangent.z);
-        bridge.name = `trail:bridge:${route + 1}:${crossingIndex + 1}`;
-        paths.add(bridge);
-        context.logger.info(
-          {
-            routeIndex: route + 1,
-            riverIndex: riverIndex + 1,
-            firstSample: startIndex,
-            lastSample: endIndex,
-            bridgeLength: Number(bridgeLength.toFixed(2)),
-            bridgeWidth: input.width + 0.8,
-            waterElevation: Number(waterElevation.toFixed(2)),
-            startBankElevation: Number(startBank.y.toFixed(2)),
-            endBankElevation: Number(endBank.y.toFixed(2)),
-            bridgeBuilderId: input.bridgeBuilderId,
-          },
-          'Trail and river crossing bridged',
-        );
-      });
       const center = sampled[Math.floor(sampled.length / 2)]!;
       const routeLength = sampled.slice(1).reduce((total, point, index) => {
         const previous = sampled[index]!;

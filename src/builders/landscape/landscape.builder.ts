@@ -254,7 +254,7 @@ function riverDistance(x: number, z: number, points: TerrainData['rivers'][numbe
 function carvedHeightAt(landscape: WorldObject, x: number, z: number): number {
   const data = getTerrainData(landscape);
   const base = baseHeightAt(landscape, x, z);
-  let height = base;
+  let height = Infinity;
   for (const river of data.rivers) {
     const distance = riverDistance(x, z, river.points) / river.width;
     if (distance >= 1.35) continue;
@@ -263,11 +263,15 @@ function carvedHeightAt(landscape: WorldObject, x: number, z: number): number {
     const shoulder = Math.max(base, data.waterLevel + 0.9);
     const target = distance < 0.58
       ? bank
-      : THREE.MathUtils.lerp(shoulder, base, smoothstep(0.58, 1.35, distance));
+      : THREE.MathUtils.lerp(
+          THREE.MathUtils.lerp(data.waterLevel + 0.9, shoulder, smoothstep(0.58, 0.8, distance)),
+          base,
+          smoothstep(0.8, 1.35, distance),
+        );
     // At intersecting channels the lower bed takes precedence over the other bank.
-    height = Math.min(height === base ? target : height, target);
+    height = Math.min(height, target);
   }
-  return height;
+  return Number.isFinite(height) ? height : base;
 }
 
 function pointSegmentDistance(
@@ -527,7 +531,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       const indices: number[] = [];
       for (let i = 0; i < river.points.length - 1; i++) {
         const a = i * 2;
-        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
       }
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

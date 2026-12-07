@@ -37,21 +37,30 @@ export const bridgeBuilder = defineBuilder<BridgeBuilderInput, WorldObject>({
     const wood = new THREE.MeshStandardMaterial({ color: input.woodColor, roughness: 0.86 });
     const darkWood = new THREE.MeshStandardMaterial({ color: '#543a28', roughness: 0.92 });
     const halfLength = input.length / 2;
-    const boardStep = Math.max(0.22, input.width * 0.12 + input.boardSpacing);
-    const boardCount = Math.max(3, Math.floor(input.length / boardStep));
+    const desiredStep = Math.max(0.22, input.width * 0.12 + input.boardSpacing);
+    const boardCount = Math.max(3, Math.ceil(input.length / desiredStep));
+    const boardStep = input.length / boardCount;
+    const arch = input.centerHeight - (input.startBankHeight + input.endBankHeight) / 2;
     const deckProfile = (z: number): number => {
-      const t = Math.min(1, Math.abs(z) / Math.max(halfLength, 0.001));
-      const bankHeight = z < 0 ? input.startBankHeight : input.endBankHeight;
-      return THREE.MathUtils.lerp(input.centerHeight, bankHeight, t);
+      const t = THREE.MathUtils.clamp(z / input.length + 0.5, 0, 1);
+      return THREE.MathUtils.lerp(input.startBankHeight, input.endBankHeight, t) + 4 * t * (1 - t) * arch;
     };
 
-    for (let index = 0; index <= boardCount; index++) {
-      const z = -halfLength + (index / boardCount) * input.length;
+    // Keep every plank inside the requested span and tilt its top along the deck profile.
+    for (let index = 0; index < boardCount; index++) {
+      const fromZ = -halfLength + index * boardStep;
+      const toZ = fromZ + boardStep;
+      const z = (fromZ + toZ) / 2;
+      const y = (deckProfile(fromZ) + deckProfile(toZ)) / 2;
+      const slope = (deckProfile(toZ) - deckProfile(fromZ)) / boardStep;
+      const angle = Math.atan(slope);
+      const gap = Math.min(input.boardSpacing, boardStep * 0.15);
       const plank = new THREE.Mesh(
-        new THREE.BoxGeometry(input.width, input.deckThickness, boardStep - input.boardSpacing * 0.45),
+        new THREE.BoxGeometry(input.width, input.deckThickness, (boardStep - gap) / Math.cos(angle)),
         index % 5 === 0 ? darkWood : wood,
       );
-      plank.position.set(0, deckProfile(z) - input.deckThickness / 2, z);
+      plank.rotation.x = -angle;
+      plank.position.set(0, y - Math.cos(angle) * input.deckThickness / 2, z + Math.sin(angle) * input.deckThickness / 2);
       plank.name = `bridge:deck-board:${index + 1}`;
       plank.castShadow = true;
       plank.receiveShadow = true;
@@ -76,8 +85,8 @@ export const bridgeBuilder = defineBuilder<BridgeBuilderInput, WorldObject>({
           const toZ = -halfLength + ((index + 1) / railSegments) * input.length;
           const middleZ = (fromZ + toZ) / 2;
           const slope = (deckProfile(toZ) - deckProfile(fromZ)) / (toZ - fromZ);
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, toZ - fromZ + 0.06), darkWood);
-          rail.position.set(side * sideOffset, deckProfile(middleZ) + input.railHeight, middleZ);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, Math.hypot(toZ - fromZ, deckProfile(toZ) - deckProfile(fromZ)) + 0.06), darkWood);
+          rail.position.set(side * sideOffset, (deckProfile(fromZ) + deckProfile(toZ)) / 2 + input.railHeight, middleZ);
           rail.rotation.x = -Math.atan(slope);
           rail.name = `bridge:handrail:${side}:${index + 1}`;
           rail.castShadow = true;
@@ -91,14 +100,16 @@ export const bridgeBuilder = defineBuilder<BridgeBuilderInput, WorldObject>({
       name: 'Bridge deck',
       type: AnchorKind.PlacementSurface,
       description: 'Walkable wooden deck surface across the river channel.',
-      position: [0, input.centerHeight, 0],
+      position: [0, 0, 0],
       shape: {
         kind: 'surface',
         vertices: [
-          [-sideOffset, deckProfile(-halfLength) - input.deckThickness, -halfLength],
-          [sideOffset, deckProfile(-halfLength) - input.deckThickness, -halfLength],
-          [sideOffset, deckProfile(halfLength) - input.deckThickness, halfLength],
-          [-sideOffset, deckProfile(halfLength) - input.deckThickness, halfLength],
+          [-input.width / 2, deckProfile(-halfLength), -halfLength],
+          [input.width / 2, deckProfile(-halfLength), -halfLength],
+          [input.width / 2, deckProfile(0), 0],
+          [input.width / 2, deckProfile(halfLength), halfLength],
+          [-input.width / 2, deckProfile(halfLength), halfLength],
+          [-input.width / 2, deckProfile(0), 0],
         ],
       },
       visible: false,
@@ -111,7 +122,7 @@ export const bridgeBuilder = defineBuilder<BridgeBuilderInput, WorldObject>({
         centerHeight: input.centerHeight,
         startBankHeight: input.startBankHeight,
         endBankHeight: input.endBankHeight,
-        boardCount: boardCount + 1,
+        boardCount,
         railHeight: input.railHeight,
       },
       'Wooden footbridge geometry generated',
