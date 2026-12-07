@@ -6,17 +6,13 @@ import { WorldObject, type ObjectMethodSchema } from '../../core/world/world-obj
 import { schema } from '../../core/schema/schema';
 import { AnchorKind } from '../../core/world/anchor';
 import { LandscapeInputSchema, LandscapePropertiesSchema, type LandscapeInput } from './landscape.schema';
-import { defaultTrailSettings, TrailSettingsSchema } from '../trails/trail.schema';
-import { defaultForestSettings, ForestSettingsSchema } from '../forest/forest.schema';
-import { defaultGrassSettings, GrassSettingsSchema } from '../grass/grass.schema';
-import {
-  defaultHousePlacementSettings,
-  HousePlacementConfigurationSchema,
-} from '../house-placement/house-placement.schema';
-import {
-  BoatPlacementSettingsSchema,
-  defaultBoatPlacementSettings,
-} from '../boats/placement/boat-placement.schema';
+import { TrailSettingsSchema } from '../trails/trail.schema';
+import { ForestSettingsSchema } from '../forest/forest.schema';
+import { GrassSettingsSchema } from '../grass/grass.schema';
+import { HousePlacementConfigurationSchema } from '../house-placement/house-placement.schema';
+import { BoatPlacementSettingsSchema } from '../boats/placement/boat-placement.schema';
+import { CitySettingsSchema } from '../city/city.schema';
+import { WorldProfileSchema } from '../../world/world-profile';
 
 const compositionSchema = schema.object(
   {
@@ -42,7 +38,6 @@ const compositionSchema = schema.object(
         },
         'Nested trail builder selection and input schema.',
       ),
-      { builderId: 'trail.network', settings: defaultTrailSettings },
     ),
     boats: schema.optional(
       'River boats',
@@ -66,7 +61,6 @@ const compositionSchema = schema.object(
         },
         'Nested boat-placement builder selection and input schema.',
       ),
-      { builderId: 'placement.river-boats', settings: defaultBoatPlacementSettings },
     ),
     houses: schema.optional(
       'Houses',
@@ -90,7 +84,6 @@ const compositionSchema = schema.object(
         },
         'Nested house-placement builder selection and input schema.',
       ),
-      { builderId: 'placement.houses', settings: defaultHousePlacementSettings },
     ),
     forest: schema.optional(
       'Forest',
@@ -114,7 +107,6 @@ const compositionSchema = schema.object(
         },
         'Nested forest builder selection and input schema.',
       ),
-      { builderId: 'forest.distribution', settings: defaultForestSettings },
     ),
     grass: schema.optional(
       'Grass',
@@ -138,7 +130,29 @@ const compositionSchema = schema.object(
         },
         'Nested grass builder selection and input schema.',
       ),
-      { builderId: 'grass.biome-aware', settings: defaultGrassSettings },
+    ),
+    city: schema.optional(
+      'City',
+      'Select a city composition builder and configure the roads, architecture placement, and streetscape layers.',
+      schema.object(
+        {
+          builderId: schema.field(
+            'City builder',
+            'Registered implementation used to compose city layers.',
+            schema.builderReference({
+              description: 'A city composition builder.',
+              builderType: BuilderKind.City,
+              outputType: ObjectKind.City,
+            }),
+          ),
+          settings: schema.field(
+            'City settings',
+            'Parameters passed to the selected city composition builder.',
+            CitySettingsSchema,
+          ),
+        },
+        'Nested city builder selection and settings.',
+      ),
     ),
   },
   'Nested builder selections applied by the landscape composition builder.',
@@ -146,13 +160,18 @@ const compositionSchema = schema.object(
 
 export const LandscapeComposerInputSchema = LandscapeInputSchema.extend(
   {
+    profile: schema.field(
+      'World profile',
+      'Select a meadow, woodland retreat, small town, or city world recipe.',
+      WorldProfileSchema,
+    ),
     composition: schema.field(
       'World composition',
       'Nested features built onto the terrain in dependency order.',
       compositionSchema,
     ),
   },
-  'Landscape builder parameters and nested feature builder settings.',
+  'Landscape builder parameters, world profile, and nested feature builder settings.',
 );
 export type LandscapeComposerInput = import('../../core/schema/schema').Infer<
   typeof LandscapeComposerInputSchema
@@ -574,6 +593,18 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
           outputType: ObjectKind.Grass,
         });
         builder.build({ landscape, seed: input.seed, ...features.grass.settings }, context.child('grass'));
+      }
+      if (features.city) {
+        const citySettings = CitySettingsSchema.parse(
+          features.city.settings,
+          'landscape-composer.city.settings',
+        );
+        const builder = registry.resolve({
+          id: features.city.builderId,
+          builderType: BuilderKind.City,
+          outputType: ObjectKind.City,
+        });
+        builder.build({ landscape, seed: input.seed, ...citySettings }, context.child('city'));
       }
       return landscape;
     },

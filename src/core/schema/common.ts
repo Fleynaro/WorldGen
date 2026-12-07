@@ -15,6 +15,11 @@ export const ObjectKind = {
   Boat: 'boat',
   BoatFleet: 'boat-fleet',
   Bridge: 'bridge',
+  City: 'city',
+  CityRoads: 'city-roads',
+  CityBuilding: 'city-building',
+  CityBuildings: 'city-buildings',
+  CityInfrastructure: 'city-infrastructure',
   Rock: 'rock',
   Sky: 'sky',
   Clouds: 'clouds',
@@ -37,6 +42,11 @@ export const ObjectKindSchema = schema.enum(
     'boat',
     'boat-fleet',
     'bridge',
+    'city',
+    'city-roads',
+    'city-building',
+    'city-buildings',
+    'city-infrastructure',
     'rock',
     'sky',
     'clouds',
@@ -53,10 +63,20 @@ export const BuilderKind = {
   Placement: 'placement',
   Decoration: 'decoration',
   Environment: 'environment',
+  City: 'city',
 } as const;
 export type BuilderKind = (typeof BuilderKind)[keyof typeof BuilderKind];
 export const BuilderKindSchema = schema.enum(
-  ['landscape', 'trail', 'vegetation', 'structure', 'placement', 'decoration', 'environment'] as const,
+  [
+    'landscape',
+    'trail',
+    'vegetation',
+    'structure',
+    'placement',
+    'decoration',
+    'environment',
+    'city',
+  ] as const,
   'Known builder categories.',
 );
 

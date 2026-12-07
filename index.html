@@ -76,6 +76,18 @@
 
       <aside class="left-rail">
         <div class="rail-heading"><span class="rail-index">01</span><span>WORLD SETUP</span></div>
+        <label class="field-label" for="worldProfileSelect">GENERATION PROFILE</label>
+        <div class="select-wrap">
+          <select id="worldProfileSelect" aria-label="World generation profile">
+            <option value="open-meadow">Open meadow</option>
+            <option value="woodland-retreat" selected>Woodland retreat</option>
+            <option value="small-town">Small town</option>
+            <option value="city">City</option></select
+          ><span>⌄</span>
+        </div>
+        <p id="profileDescription" class="profile-description">
+          A quiet landscape with winding trails, cottages, grass, and forest.
+        </p>
         <label class="field-label" for="seasonSelect">SEASON</label>
         <div class="select-wrap">
           <select id="seasonSelect">
@@ -85,19 +97,52 @@
             <option value="winter">Winter</option></select
           ><span>⌄</span>
         </div>
-        <div class="rail-separator"></div>
-        <label class="range-label" for="forestCount"
-          ><span>FOREST DENSITY</span><output id="forestCountValue">430</output></label
-        >
-        <input id="forestCount" class="range-input" type="range" min="80" max="900" step="10" value="430" />
-        <label class="range-label" for="houseCount"
-          ><span>HOUSES</span><output id="houseCountValue">2</output></label
-        >
-        <input id="houseCount" class="range-input" type="range" min="0" max="8" step="1" value="2" />
-        <label class="range-label" for="trailCount"
-          ><span>TRAILS</span><output id="trailCountValue">4</output></label
-        >
-        <input id="trailCount" class="range-input" type="range" min="1" max="7" step="1" value="4" />
+        <div id="natureSettings">
+          <div class="rail-separator"></div>
+          <label class="range-label" for="forestCount"
+            ><span>FOREST DENSITY</span><output id="forestCountValue">430</output></label
+          >
+          <input id="forestCount" class="range-input" type="range" min="80" max="900" step="10" value="430" />
+          <label class="range-label" for="houseCount"
+            ><span>HOUSES</span><output id="houseCountValue">2</output></label
+          >
+          <input id="houseCount" class="range-input" type="range" min="0" max="8" step="1" value="2" />
+          <label class="range-label" for="trailCount"
+            ><span>TRAILS</span><output id="trailCountValue">4</output></label
+          >
+          <input id="trailCount" class="range-input" type="range" min="1" max="7" step="1" value="4" />
+        </div>
+        <div id="citySettings" hidden>
+          <div class="rail-separator"></div>
+          <label class="range-label" for="cityFootprint"
+            ><span>URBAN FOOTPRINT</span><output id="cityFootprintValue">400</output></label
+          >
+          <input
+            id="cityFootprint"
+            class="range-input"
+            type="range"
+            min="220"
+            max="480"
+            step="20"
+            value="400"
+          />
+          <label class="range-label" for="cityDensity"
+            ><span>BUILDING DENSITY</span><output id="cityDensityValue">0.65</output></label
+          >
+          <input
+            id="cityDensity"
+            class="range-input"
+            type="range"
+            min="0.2"
+            max="1"
+            step="0.05"
+            value="0.65"
+          />
+          <label class="range-label" for="roadComplexity"
+            ><span>ROAD COMPLEXITY</span><output id="roadComplexityValue">3</output></label
+          >
+          <input id="roadComplexity" class="range-input" type="range" min="1" max="5" step="1" value="3" />
+        </div>
         <div class="rail-separator"></div>
         <button id="flyButton" class="rail-action" type="button">
           <span class="action-icon">↗</span

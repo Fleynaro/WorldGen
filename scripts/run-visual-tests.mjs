@@ -4,7 +4,10 @@ import { resolve } from 'node:path';
 const args = process.argv.slice(2);
 const rewrite = args.includes('--rewrite');
 const rewriteBuilderArgument = args.find((argument) => argument.startsWith('--rewrite-builder='));
-const rewriteBuilder = rewriteBuilderArgument?.slice('--rewrite-builder='.length);
+const rewriteBuilders = rewriteBuilderArgument
+  ?.slice('--rewrite-builder='.length)
+  .split(/[\s,]+/)
+  .filter(Boolean);
 if (rewriteBuilderArgument && !rewrite) throw new Error('The --rewrite-builder option requires --rewrite.');
 const playwrightArguments = args.filter(
   (argument) => argument !== '--rewrite' && argument !== rewriteBuilderArgument,
@@ -18,7 +21,7 @@ const result = spawnSync(
     env: {
       ...process.env,
       WORLDGEN_REWRITE_SCREENSHOTS: rewrite ? '1' : '0',
-      WORLDGEN_REWRITE_BUILDER: rewriteBuilder ?? '',
+      WORLDGEN_REWRITE_BUILDERS: rewriteBuilders?.join(',') ?? '',
     },
   },
 );

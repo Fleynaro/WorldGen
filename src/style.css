@@ -316,6 +316,12 @@ button {
   pointer-events: none;
   color: #9da787;
 }
+.profile-description {
+  color: var(--muted, #9fa99c);
+  font-size: 10px;
+  line-height: 1.5;
+  margin: 8px 0 15px;
+}
 .rail-separator {
   height: 1px;
   margin: 17px 0;

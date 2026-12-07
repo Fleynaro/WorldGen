@@ -21,7 +21,8 @@
     "test:visual": "pnpm typecheck:visual && node scripts/run-visual-tests.mjs",
     "test:visual:rewrite": "pnpm typecheck:visual && node scripts/run-visual-tests.mjs --rewrite",
     "test:visual:headed": "pnpm typecheck:visual && node scripts/run-visual-tests.mjs --headed",
-    "test:visual:ui": "playwright test --ui"
+    "test:visual:ui": "playwright test --ui",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "pino": "^10.4.0",
@@ -33,6 +34,7 @@
     "@types/three": "^0.187.0",
     "prettier": "^3.10.2",
     "typescript": "~7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

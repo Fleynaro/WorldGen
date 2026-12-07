@@ -25,10 +25,16 @@ import { defaultSkyInput } from './builders/sky/sky.builder';
 import { defaultChairInput } from './builders/furniture/chair/chair.schema';
 import { defaultBedInput } from './builders/furniture/bed/bed.schema';
 import { defaultCabinetInput } from './builders/furniture/cabinet/cabinet.schema';
+import { defaultCitySettings } from './builders/city/city.schema';
+import { defaultCityRoadSettings } from './builders/city/roads/road-network.schema';
+import { defaultCityRoadBridgeInput } from './builders/city/roads/bridge/bridge.schema';
+import { defaultCityBuildingSettings } from './builders/city/placement/buildings.schema';
+import { defaultInputForArchitecture } from './builders/city/buildings/building-common';
+import { defaultCityStreetscapeInput } from './builders/city/streetscape/streetscape.schema';
 import { defaultBridgeInput } from './builders/bridges/wooden/bridge.schema';
 import { rootLogger } from './core/logging/logger';
 
-type PreviewFixtureName = 'landscape' | 'house';
+type PreviewFixtureName = 'landscape' | 'house' | 'roads';
 type PreviewFixtures = Partial<Record<PreviewFixtureName, WorldObject>>;
 type PreviewCase = { readonly input: Record<string, unknown>; readonly fixtures: PreviewFixtures };
 
@@ -126,6 +132,38 @@ function createBaseLandscape(seed = sampleSeed): WorldObject {
   );
 }
 
+function createBaseCityLandscape(seed = sampleSeed): WorldObject {
+  return landscapeBuilder.build(
+    {
+      ...defaultLandscapeInput,
+      seed,
+      width: 240,
+      terrainResolution: 48,
+      mountainHeight: 4,
+      mountainCount: 1,
+      clearingCount: 2,
+      riverCount: 0,
+      hillAmplitude: 0.6,
+      detailAmplitude: 0.12,
+    },
+    createBuildContext(seed, 'builder-lab-fixture-city-landscape', registry),
+  );
+}
+
+function createBaseCityRoads(seed = sampleSeed): {
+  readonly landscape: WorldObject;
+  readonly roads: WorldObject;
+} {
+  const landscape = createBaseCityLandscape(seed);
+  const roads = registry
+    .require('city.roads')
+    .build(
+      { landscape, seed, ...defaultCityRoadSettings, footprint: 220, roadComplexity: 1 },
+      createBuildContext(seed, 'builder-lab-fixture-city-roads', registry),
+    );
+  return { landscape, roads };
+}
+
 function createBaseHouse(seed = sampleSeed): WorldObject {
   return registry.require<typeof defaultHouseInput, WorldObject>('house.cabin').build(
     {
@@ -153,6 +191,7 @@ function makePreviewCase(builderId: string): PreviewCase {
         input: {
           ...defaultLandscapeInput,
           seed,
+          profile: 'woodland-retreat',
           width: 180,
           terrainResolution: 48,
           composition: {
@@ -218,6 +257,75 @@ function makePreviewCase(builderId: string): PreviewCase {
       return { input: { ...defaultRowboatInput, seed }, fixtures: {} };
     case 'bridge.wooden':
       return { input: { ...defaultBridgeInput, seed }, fixtures: {} };
+    case 'city.metropolis':
+      return {
+        input: {
+          landscape: { $fixture: 'landscape' },
+          seed,
+          ...defaultCitySettings,
+          footprint: 220,
+          buildingDensity: 0.35,
+          roadComplexity: 1,
+          urbanScale: 'town',
+        },
+        fixtures: { landscape: createBaseCityLandscape(seed) },
+      };
+    case 'city.roads': {
+      const fixture = createBaseCityLandscape(seed);
+      return {
+        input: {
+          landscape: { $fixture: 'landscape' },
+          seed,
+          ...defaultCityRoadSettings,
+          footprint: 220,
+          roadComplexity: 1,
+        },
+        fixtures: { landscape: fixture },
+      };
+    }
+    case 'city.road-bridge':
+      return { input: { ...defaultCityRoadBridgeInput, seed }, fixtures: {} };
+    case 'city.buildings': {
+      const fixture = createBaseCityRoads(seed);
+      return {
+        input: {
+          landscape: { $fixture: 'landscape' },
+          roads: { $fixture: 'roads' },
+          seed,
+          ...defaultCityBuildingSettings,
+          density: 0.35,
+        },
+        fixtures: { landscape: fixture.landscape, roads: fixture.roads },
+      };
+    }
+    case 'city.streetscape': {
+      const fixture = createBaseCityRoads(seed);
+      return {
+        input: {
+          landscape: { $fixture: 'landscape' },
+          roads: { $fixture: 'roads' },
+          ...defaultCityStreetscapeInput,
+          seed,
+        },
+        fixtures: { landscape: fixture.landscape, roads: fixture.roads },
+      };
+    }
+    case 'city.house':
+      return { input: { ...defaultInputForArchitecture('detached-house', seed) }, fixtures: {} };
+    case 'city.apartments':
+      return { input: { ...defaultInputForArchitecture('apartments', seed) }, fixtures: {} };
+    case 'city.office-tower':
+      return { input: { ...defaultInputForArchitecture('office-tower', seed) }, fixtures: {} };
+    case 'city.skyscraper':
+      return { input: { ...defaultInputForArchitecture('skyscraper', seed) }, fixtures: {} };
+    case 'city.business-center':
+      return { input: { ...defaultInputForArchitecture('business-center', seed) }, fixtures: {} };
+    case 'city.theater':
+      return { input: { ...defaultInputForArchitecture('theater', seed) }, fixtures: {} };
+    case 'city.civic-center':
+      return { input: { ...defaultInputForArchitecture('civic-center', seed) }, fixtures: {} };
+    case 'city.warehouse':
+      return { input: { ...defaultInputForArchitecture('warehouse', seed) }, fixtures: {} };
     case 'placement.river-boats':
       return {
         input: {
@@ -242,6 +350,7 @@ function makePreviewCase(builderId: string): PreviewCase {
 function fixturesToTokens(input: unknown, fixtures: PreviewFixtures): unknown {
   if (input === fixtures.landscape) return { $fixture: 'landscape' };
   if (input === fixtures.house) return { $fixture: 'house' };
+  if (input === fixtures.roads) return { $fixture: 'roads' };
   if (Array.isArray(input)) return input.map((item) => fixturesToTokens(item, fixtures));
   if (typeof input !== 'object' || input === null) return input;
   return Object.fromEntries(
@@ -456,9 +565,15 @@ function buildPreview(rawText = editor.value, previewCase = makePreviewCase(sele
       createBuildContext(seed, `builder-lab/${definition.id}`, registry),
     );
     let displayRoot: THREE.Object3D = output;
-    if (previewCase.fixtures.landscape && output !== previewCase.fixtures.landscape) {
+    if (
+      previewCase.fixtures.landscape &&
+      (output === previewCase.fixtures.landscape || output.parent === previewCase.fixtures.landscape)
+    ) {
       displayRoot = previewCase.fixtures.landscape;
-    } else if (previewCase.fixtures.house) {
+    } else if (
+      previewCase.fixtures.house &&
+      (output === previewCase.fixtures.house || output.parent === previewCase.fixtures.house)
+    ) {
       displayRoot = previewCase.fixtures.house;
     }
     if (displayRoot.parent) displayRoot.removeFromParent();

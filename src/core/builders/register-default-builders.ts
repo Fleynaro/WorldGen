@@ -15,6 +15,19 @@ import { boatPlacementBuilder } from '../../builders/boats/placement/boat-placem
 import { chairBuilder } from '../../builders/furniture/chair/chair.builder';
 import { bedBuilder } from '../../builders/furniture/bed/bed.builder';
 import { cabinetBuilder } from '../../builders/furniture/cabinet/cabinet.builder';
+import { cityBuilder } from '../../builders/city/city.builder';
+import { cityRoadNetworkBuilder } from '../../builders/city/roads/road-network.builder';
+import { cityRoadBridgeBuilder } from '../../builders/city/roads/bridge/bridge.builder';
+import { cityBuildingPlacementBuilder } from '../../builders/city/placement/buildings.builder';
+import { cityStreetscapeBuilder } from '../../builders/city/streetscape/streetscape.builder';
+import { detachedhouseBuilder } from '../../builders/city/buildings/homes/detached-house/detached-house.builder';
+import { apartmentsBuilder } from '../../builders/city/buildings/homes/apartments/apartments.builder';
+import { officetowerBuilder } from '../../builders/city/buildings/commercial/office-tower/office-tower.builder';
+import { skyscraperBuilder } from '../../builders/city/buildings/commercial/skyscraper/skyscraper.builder';
+import { businesscenterBuilder } from '../../builders/city/buildings/commercial/business-center/business-center.builder';
+import { theaterBuilder } from '../../builders/city/buildings/civic/theater/theater.builder';
+import { civiccenterBuilder } from '../../builders/city/buildings/civic/civic-center/civic-center.builder';
+import { warehouseBuilder } from '../../builders/city/buildings/industrial/warehouse/warehouse.builder';
 import { bridgeBuilder } from '../../builders/bridges/wooden/bridge.builder';
 
 export function createDefaultBuilderRegistry(): BuilderRegistry {
@@ -23,6 +36,19 @@ export function createDefaultBuilderRegistry(): BuilderRegistry {
   registry.register(landscapeComposerBuilder);
   registry.register(trailBuilder);
   registry.register(bridgeBuilder);
+  registry.register(cityBuilder);
+  registry.register(cityRoadNetworkBuilder);
+  registry.register(cityRoadBridgeBuilder);
+  registry.register(cityBuildingPlacementBuilder);
+  registry.register(cityStreetscapeBuilder);
+  registry.register(detachedhouseBuilder);
+  registry.register(apartmentsBuilder);
+  registry.register(officetowerBuilder);
+  registry.register(skyscraperBuilder);
+  registry.register(businesscenterBuilder);
+  registry.register(theaterBuilder);
+  registry.register(civiccenterBuilder);
+  registry.register(warehouseBuilder);
   registry.register(treeBuilder);
   registry.register(forestBuilder);
   registry.register(grassBuilder);

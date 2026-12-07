@@ -1,6 +1,6 @@
 # WorldGen
 
-WorldGen is a schema-driven procedural world generator and Three.js inspection editor. It generates deterministic terrain and lets you fly through, select, inspect, and copy generated objects.
+WorldGen is a schema-driven procedural world generator and Three.js inspection editor. Choose an open meadow, woodland retreat, small town, or metropolitan city profile, then fly through, select, inspect, and copy the generated objects.
 
 ## Quick start
 
@@ -19,6 +19,8 @@ The local `.env` file sets `VITE_LOG_LEVEL=debug` by default. Supported levels a
 
 Install the Playwright browser once with `pnpm exec playwright install chromium`, then run `pnpm test:visual`. The suite opens [`builder-lab.html`](builder-lab.html), builds every registered builder with a representative parameter set, and checks for renderable geometry without rewriting PNGs. To intentionally refresh four-angle builder evidence with parameter captions, run `pnpm test:visual:rewrite` and review its PNG changes. To inspect a builder manually, run `pnpm dev` and open `/builder-lab.html`, then edit the JSON parameters and select **Build Preview**. Use `pnpm test:visual:headed` to watch a non-rewriting run or `pnpm test:visual:ui` to debug a test interactively.
 
+Run deterministic layout and clearance tests with `pnpm test:unit`. City generation builds gentle terrain first, then a seeded curved road hierarchy, river bridges, mixed-use building fronts, and streetscape details. City controls tune footprint, density, and road complexity; select **Small town** for a compact low-rise profile.
+
 ## Editor controls
 
 - Change the seed, season, forest density, house count, or trail count, then select **Regenerate**.
@@ -34,6 +36,7 @@ Install the Playwright browser once with `pnpm exec playwright install chromium`
 ```text
 src/
   builders/             One schema-backed builder per folder
+    city/               Streets, bridges, buildings, districts, and streetscape
     forest/
     grass/
     house/
@@ -50,6 +53,8 @@ src/
   ui/                   Schema-driven object and builder inspectors
   viewport/             Three.js renderer, selection, flight, and anchor debug
   world/                Default world composition
+tests/
+  unit/                 Vitest coverage for deterministic city planning
 ```
 
 ## Adding a builder
@@ -76,18 +81,31 @@ The query DSL supports output and builder kinds, enum/number constraints, nested
 
 ## Current builder catalog
 
-| Builder                    | Output    | Purpose                                                                               |
-| -------------------------- | --------- | ------------------------------------------------------------------------------------- |
-| `landscape.terrain`        | Landscape | Procedurally textured seasonal terrain, mountain, river, clearing, and elevation data |
-| `world.landscape-composer` | Landscape | Resolves nested trails, houses, forest, and grass builders                            |
-| `trail.network`            | Trail     | Adds walkable routes before vegetation and house placement                            |
-| `tree.conifer.procedural`  | Tree      | Builds a standalone parameterized tree model                                          |
-| `forest.distribution`      | Forest    | Uses terrain height, slope, river, trail, and clearing information                    |
-| `grass.biome-aware`        | Grass     | Adds meadow and forest-floor grass while respecting exclusion anchors                 |
-| `house.cabin`              | House     | Builds a standalone house with an animated door and optional interior layout builder  |
-| `placement.houses`         | House     | Places registered house-builder output at suitable landscape sites                    |
-| `interior-layout.default`  | House     | Places registered table objects on the house interior anchor                          |
-| `table.wooden`             | Table     | Builds a configurable table with a tabletop placement surface                         |
+| Builder                    | Output              | Purpose                                                                               |
+| -------------------------- | ------------------- | ------------------------------------------------------------------------------------- |
+| `landscape.terrain`        | Landscape           | Procedurally textured seasonal terrain, mountains, rivers, clearings, and height data |
+| `world.landscape-composer` | Landscape           | Resolves profile-specific nested world builders                                       |
+| `city.metropolis`          | City                | Composes a downtown, road network, varied districts, and streetscape                  |
+| `city.roads`               | City roads          | Builds curved streets, sidewalks, lane marks, junctions, and river bridges            |
+| `city.road-bridge`         | Bridge              | Builds a multilane city bridge with deck, rails, piers, and a roadway anchor          |
+| `city.buildings`           | City buildings      | Places registered building archetypes on dry road frontage lots                       |
+| `city.streetscape`         | City infrastructure | Places lamps, signs, planted medians, and street trees                                |
+| `city.house`               | City building       | Builds a compact detached urban home                                                  |
+| `city.apartments`          | City building       | Builds a residential apartment block                                                  |
+| `city.office-tower`        | City building       | Builds a high-rise office tower                                                       |
+| `city.skyscraper`          | City building       | Builds a stepped downtown tower with a crown and mast                                 |
+| `city.business-center`     | City building       | Builds a mixed-use business center                                                    |
+| `city.theater`             | City building       | Builds a civic theater with a columned entrance                                       |
+| `city.civic-center`        | City building       | Builds a public hall with a civic tower                                               |
+| `city.warehouse`           | City building       | Builds a low industrial warehouse                                                     |
+| `trail.network`            | Trail               | Adds walkable routes before vegetation and house placement                            |
+| `tree.conifer.procedural`  | Tree                | Builds a standalone parameterized tree model                                          |
+| `forest.distribution`      | Forest              | Uses terrain height, slope, river, trail, and clearing information                    |
+| `grass.biome-aware`        | Grass               | Adds meadow and forest-floor grass while respecting exclusion anchors                 |
+| `house.cabin`              | House               | Builds a standalone house with an animated door and optional interior layout builder  |
+| `placement.houses`         | House               | Places registered house-builder output at suitable landscape sites                    |
+| `interior-layout.default`  | House               | Places registered furniture on the house interior anchor                              |
+| `table.wooden`             | Table               | Builds a configurable table with a tabletop placement surface                         |
 
 ## Project conventions
 

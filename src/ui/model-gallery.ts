@@ -65,6 +65,8 @@ export function setupModelGallery(registry: BuilderRegistry): void {
   let previousPointer: { x: number; y: number } | undefined;
   let currentZoom = 1;
   let animationFrame = 0;
+  let previewQueue: ModelEntry[] = [];
+  let previewTimer = 0;
 
   const categories = [...new Set(entries.map((entry) => entry.builder.builderType))].sort();
   categories.forEach((category) => {
@@ -96,6 +98,40 @@ export function setupModelGallery(registry: BuilderRegistry): void {
     cardsCount.textContent = `${filtered.length} / ${entries.length} MODELS`;
     empty.hidden = filtered.length > 0;
     cardContainer.replaceChildren(...filtered.map(createCard));
+    previewQueue = [...filtered];
+    window.clearTimeout(previewTimer);
+    previewTimer = window.setTimeout(buildNextPreview, 0);
+  };
+
+  const buildNextPreview = (): void => {
+    const entry = previewQueue.shift();
+    if (!entry) return;
+    if (!entry.root && !entry.error) {
+      try {
+        entry.defaults ??= createSchemaSample(
+          entry.builder.inputSchema,
+          registry,
+          new Set([entry.builder.id]),
+        );
+        mountEntry(entry, entry.defaults);
+      } catch (error) {
+        entry.error = error instanceof Error ? error.message : String(error);
+        console.error(`Unable to create schema-driven preview for ${entry.builder.id}`, error);
+      }
+      const card = cardContainer.querySelector<HTMLElement>(
+        `.model-card[data-builder-id="${CSS.escape(entry.builder.id)}"]`,
+      );
+      if (card) {
+        card.dataset.previewState = entry.error ? 'failed' : 'ready';
+        if (entry.error) {
+          const message = document.createElement('span');
+          message.className = 'model-card-preview-error';
+          message.textContent = 'PREVIEW UNAVAILABLE';
+          card.querySelector('.model-card-viewport')?.append(message);
+        }
+      }
+    }
+    previewTimer = window.setTimeout(buildNextPreview, 0);
   };
 
   const createCard = (entry: ModelEntry): HTMLElement => {
@@ -442,8 +478,10 @@ export function setupModelGallery(registry: BuilderRegistry): void {
   };
 
   const openDetail = (entry: ModelEntry): void => {
-    if (!entry.defaults) {
-      buildStatus.textContent = entry.error ?? 'This builder does not have a valid schema preview.';
+    try {
+      entry.defaults ??= createSchemaSample(entry.builder.inputSchema, registry, new Set([entry.builder.id]));
+    } catch (error) {
+      buildStatus.textContent = error instanceof Error ? error.message : String(error);
       return;
     }
     selected = entry;
@@ -473,21 +511,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
 
   required<HTMLButtonElement>('#showModelsButton').addEventListener('click', () => {
     if (!initialized) {
-      entries.forEach((entry) => {
-        try {
-          entry.defaults = createSchemaSample(
-            entry.builder.inputSchema,
-            registry,
-            new Set([entry.builder.id]),
-          );
-          mountEntry(entry, entry.defaults);
-        } catch (error) {
-          entry.error = error instanceof Error ? error.message : String(error);
-          console.error(`Unable to create schema-driven preview for ${entry.builder.id}`, error);
-        }
-      });
       initialized = true;
-      renderCards();
     }
     renderCards();
     dialog.showModal();
@@ -551,6 +575,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
   window.addEventListener('beforeunload', () => {
     cancelAnimationFrame(animationFrame);
     window.clearTimeout(rebuildTimer);
+    window.clearTimeout(previewTimer);
     entries.forEach((entry) => disposeObject(entry.root));
     renderer.dispose();
   });
@@ -603,6 +628,7 @@ function createSchemaValue(
     const outputKind = registry
       .list()
       .map((builder) => builder.outputType)
+      .sort((left, right) => right.length - left.length)
       .find((kind) => description.includes(kind));
     const compatible = outputKind ? registry.find({ outputType: outputKind })[0] : undefined;
     if (!compatible || ancestry.has(compatible.id))

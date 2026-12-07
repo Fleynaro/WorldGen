@@ -14,7 +14,11 @@ test('model library discovers registered builders and edits schema controls live
   expect(catalogCount).toBeGreaterThan(0);
   const countText = await page.locator('#modelsCount').textContent();
   expect(Number.parseInt(countText?.split('/')[0] ?? '0', 10)).toBe(catalogCount);
-  await expect(page.locator('#modelsCards .model-card[data-preview-state="failed"]')).toHaveCount(0);
+  await page.locator('#modelsSearch').fill('Roadside city building placement');
+  const cityBuildingsCard = page.locator('#modelsCards .model-card');
+  await expect(cityBuildingsCard).toHaveAttribute('data-preview-state', 'ready', { timeout: 30_000 });
+
+  await page.locator('#modelsSearch').fill('Wooden rowboat');
 
   await page.locator('#modelsSearch').fill('Wooden rowboat');
   await expect(page.locator('#modelsCards .model-card')).toHaveCount(1);

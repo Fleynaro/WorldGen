@@ -9,6 +9,7 @@ import { FlightController, type FlightState } from './viewport/flight-controller
 import { SelectionController } from './viewport/selection-controller';
 import { renderObjectInspector, renderWorldOverview, type InspectorElements } from './ui/inspector';
 import { createDefaultWorldInput } from './world/default-world';
+import type { WorldProfile } from './world/world-profile';
 import { landscapeHeightAt } from './builders/landscape/landscape.builder';
 import type { LandscapeComposerInput } from './builders/landscape/landscape.builder';
 import { rootLogger } from './core/logging/logger';
@@ -29,9 +30,16 @@ const app = get<HTMLElement>('#app');
 const canvas = get<HTMLCanvasElement>('#world');
 const seedInput = get<HTMLInputElement>('#seedInput');
 const seasonSelect = get<HTMLSelectElement>('#seasonSelect');
+const worldProfileSelect = get<HTMLSelectElement>('#worldProfileSelect');
+const profileDescription = get<HTMLElement>('#profileDescription');
+const natureSettings = get<HTMLElement>('#natureSettings');
+const citySettings = get<HTMLElement>('#citySettings');
 const forestCountInput = get<HTMLInputElement>('#forestCount');
 const houseCountInput = get<HTMLInputElement>('#houseCount');
 const trailCountInput = get<HTMLInputElement>('#trailCount');
+const cityFootprintInput = get<HTMLInputElement>('#cityFootprint');
+const cityDensityInput = get<HTMLInputElement>('#cityDensity');
+const roadComplexityInput = get<HTMLInputElement>('#roadComplexity');
 const generateButton = get<HTMLButtonElement>('#generateButton');
 const flyButton = get<HTMLButtonElement>('#flyButton');
 const anchorsButton = get<HTMLButtonElement>('#anchorsToggle');
@@ -171,24 +179,64 @@ function regenerate(): void {
       const seed = Number.isFinite(seedValue) ? Math.trunc(seedValue) : 1987;
       rootLogger.info({ seed }, 'Starting world generation');
       seedInput.value = String(seed);
-      const defaults = createDefaultWorldInput(seed, seasonSelect.value as LandscapeComposerInput['season']);
+      const profile = worldProfileSelect.value as WorldProfile;
+      const defaults = createDefaultWorldInput(
+        seed,
+        seasonSelect.value as LandscapeComposerInput['season'],
+        profile,
+      );
+      const composition = {
+        ...defaults.composition,
+        ...(defaults.composition.trails
+          ? {
+              trails: {
+                ...defaults.composition.trails,
+                settings: {
+                  ...defaults.composition.trails.settings,
+                  trailCount: Number(trailCountInput.value),
+                },
+              },
+            }
+          : {}),
+        ...(defaults.composition.houses
+          ? {
+              houses: {
+                ...defaults.composition.houses,
+                settings: {
+                  ...defaults.composition.houses.settings,
+                  houseCount: Number(houseCountInput.value),
+                },
+              },
+            }
+          : {}),
+        ...(defaults.composition.forest
+          ? {
+              forest: {
+                ...defaults.composition.forest,
+                settings: {
+                  ...defaults.composition.forest.settings,
+                  treeCount: Number(forestCountInput.value),
+                },
+              },
+            }
+          : {}),
+        ...(defaults.composition.city
+          ? {
+              city: {
+                ...defaults.composition.city,
+                settings: {
+                  ...defaults.composition.city.settings,
+                  footprint: Number(cityFootprintInput.value),
+                  buildingDensity: Number(cityDensityInput.value),
+                  roadComplexity: Number(roadComplexityInput.value),
+                },
+              },
+            }
+          : {}),
+      };
       const input: LandscapeComposerInput = {
         ...defaults,
-        composition: {
-          ...defaults.composition,
-          trails: {
-            ...defaults.composition.trails!,
-            settings: { ...defaults.composition.trails!.settings, trailCount: Number(trailCountInput.value) },
-          },
-          houses: {
-            ...defaults.composition.houses!,
-            settings: { ...defaults.composition.houses!.settings, houseCount: Number(houseCountInput.value) },
-          },
-          forest: {
-            ...defaults.composition.forest!,
-            settings: { ...defaults.composition.forest!.settings, treeCount: Number(forestCountInput.value) },
-          },
-        },
+        composition,
       };
       const builder = registry.resolve({ id: 'world.landscape-composer', outputType: ObjectKind.Landscape });
       const nextWorld = builder.build(input, createBuildContext(seed, 'world', registry));
@@ -355,6 +403,38 @@ const syncRangeOutput = (input: HTMLInputElement, outputId: string): void => {
 forestCountInput.addEventListener('input', () => syncRangeOutput(forestCountInput, '#forestCountValue'));
 houseCountInput.addEventListener('input', () => syncRangeOutput(houseCountInput, '#houseCountValue'));
 trailCountInput.addEventListener('input', () => syncRangeOutput(trailCountInput, '#trailCountValue'));
+cityFootprintInput.addEventListener('input', () =>
+  syncRangeOutput(cityFootprintInput, '#cityFootprintValue'),
+);
+cityDensityInput.addEventListener('input', () => syncRangeOutput(cityDensityInput, '#cityDensityValue'));
+roadComplexityInput.addEventListener('input', () =>
+  syncRangeOutput(roadComplexityInput, '#roadComplexityValue'),
+);
+
+function updateProfileControls(profile: WorldProfile): void {
+  natureSettings.hidden = profile !== 'woodland-retreat';
+  citySettings.hidden = profile !== 'small-town' && profile !== 'city';
+  const descriptions: Record<WorldProfile, string> = {
+    'open-meadow': 'A quiet open landscape with gentle terrain and broad grassy clearings.',
+    'woodland-retreat': 'A quiet landscape with winding trails, cottages, grass, and forest.',
+    'small-town': 'A compact, low-rise town with curving streets, homes, shops, and civic places.',
+    city: 'A layered metropolitan skyline with rings, boulevards, interchanges, bridges, and varied districts.',
+  };
+  profileDescription.textContent = descriptions[profile];
+  if (profile === 'small-town' || profile === 'city') {
+    cityFootprintInput.value = profile === 'small-town' ? '240' : '400';
+    cityDensityInput.value = '0.65';
+    roadComplexityInput.value = profile === 'small-town' ? '2' : '3';
+    syncRangeOutput(cityFootprintInput, '#cityFootprintValue');
+    syncRangeOutput(cityDensityInput, '#cityDensityValue');
+    syncRangeOutput(roadComplexityInput, '#roadComplexityValue');
+  }
+}
+
+worldProfileSelect.addEventListener('change', () =>
+  updateProfileControls(worldProfileSelect.value as WorldProfile),
+);
+updateProfileControls(worldProfileSelect.value as WorldProfile);
 
 document.addEventListener('keydown', (event) => {
   const target = event.target;
