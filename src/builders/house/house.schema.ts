@@ -25,7 +25,12 @@ export const HouseBuilderInputSchema = schema.object(
     foundationDepth: schema.optional(
       'Foundation depth',
       'Vertical extension below the house datum. Placement builders can increase it to reach sloping ground.',
-      schema.number({ description: 'Foundation depth below local zero.', minimum: 0.17, maximum: 100, step: 0.05 }),
+      schema.number({
+        description: 'Foundation depth below local zero.',
+        minimum: 0.17,
+        maximum: 100,
+        step: 0.05,
+      }),
       0.17,
     ),
     wallHeight: schema.field(

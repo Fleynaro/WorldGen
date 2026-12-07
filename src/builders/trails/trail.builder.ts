@@ -130,7 +130,10 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
         while (index < sampleCount && crossingSamples[index + 1]) index++;
         const last = index;
         if (first === 0 || last === sampleCount || !context.registry) {
-          context.logger.warn({ route, first, last }, 'Crossing has no complete dry approaches or bridge registry');
+          context.logger.warn(
+            { route, first, last },
+            'Crossing has no complete dry approaches or bridge registry',
+          );
           continue;
         }
         const startIndex = first - 1;
@@ -189,11 +192,15 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
           sampled[i] = {
             x: THREE.MathUtils.lerp(startBank.x, endBank.x, t),
             z: THREE.MathUtils.lerp(startBank.z, endBank.z, t),
-            y: THREE.MathUtils.lerp(startHeight, endHeight, t) +
+            y:
+              THREE.MathUtils.lerp(startHeight, endHeight, t) +
               4 * t * (1 - t) * (centerHeight - (startHeight + endHeight) / 2),
           };
         }
-        context.logger.info({ route, length, width, startHeight, endHeight, centerHeight }, 'Trail crossing fitted to bank endpoints');
+        context.logger.info(
+          { route, length, width, startHeight, endHeight, centerHeight },
+          'Trail crossing fitted to bank endpoints',
+        );
       }
 
       // Each cross-section follows the ground independently across the trail width.
@@ -229,20 +236,34 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
         const row = { positions: [] as number[], uv: [] as number[], colors: [] as number[] };
         for (let column = 0; column <= columns; column++) {
           const across = (column / columns) * 2 - 1;
-          const ragged = 1 + (1 - blend) * Math.abs(across) *
-            (0.06 * Math.sin(index * 0.39 + route) + 0.04 * Math.sin(index * 1.17 + column));
+          const ragged =
+            1 +
+            (1 - blend) *
+              Math.abs(across) *
+              (0.06 * Math.sin(index * 0.39 + route) + 0.04 * Math.sin(index * 1.17 + column));
           const offset = across * width * 0.5 * ragged;
           const x = point.x - dz * offset;
           const z = point.z + dx * offset;
           const ground = landscapeHeightAt(landscape, x, z) + surfaceOffset;
           // Never blend an approach below the terrain on a rising bank.
-          const y = nearestSeam ? Math.max(ground, THREE.MathUtils.lerp(ground, nearestSeam.y, blend)) : ground;
+          const y = nearestSeam
+            ? Math.max(ground, THREE.MathUtils.lerp(ground, nearestSeam.y, blend))
+            : ground;
           row.positions.push(x, y, z);
           row.uv.push(x / 3.5, z / 3.5);
           const shade = 0.88 + 0.12 * Math.cos(across * Math.PI * 0.5);
-          const opacity = THREE.MathUtils.lerp(1 - THREE.MathUtils.smoothstep(Math.abs(across), 0.66, 1), 1, blend);
+          const opacity = THREE.MathUtils.lerp(
+            1 - THREE.MathUtils.smoothstep(Math.abs(across), 0.66, 1),
+            1,
+            blend,
+          );
           row.colors.push(shade, shade, shade, opacity);
-          if (index === 0 || index === sampleCount || index % Math.ceil(sampleCount / 24) === 0 || seams.has(index)) {
+          if (
+            index === 0 ||
+            index === sampleCount ||
+            index % Math.ceil(sampleCount / 24) === 0 ||
+            seams.has(index)
+          ) {
             if (column === 0) leftEdge.push([x, y, z]);
             if (column === columns) rightEdge.push([x, y, z]);
           }

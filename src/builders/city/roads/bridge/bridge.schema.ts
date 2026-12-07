@@ -4,10 +4,26 @@ const RoadBridgePointSchema = schema.object(
   {
     x: schema.field('X', 'Road centerline coordinate.', schema.number({ description: 'Centerline X.' })),
     z: schema.field('Z', 'Road centerline coordinate.', schema.number({ description: 'Centerline Z.' })),
-    normalX: schema.optional('Normal X', 'Shared cross-section normal X.', schema.number({ description: 'Normal X.' })),
-    normalZ: schema.optional('Normal Z', 'Shared cross-section normal Z.', schema.number({ description: 'Normal Z.' })),
-    groundElevation: schema.optional('Ground elevation', 'Terrain height below this deck sample.', schema.number({ description: 'Support ground elevation.' })),
-    sidewalkOffset: schema.optional('Sidewalk rise', 'Shared sidewalk height above the deck.', schema.number({ description: 'Sidewalk rise.' })),
+    normalX: schema.optional(
+      'Normal X',
+      'Shared cross-section normal X.',
+      schema.number({ description: 'Normal X.' }),
+    ),
+    normalZ: schema.optional(
+      'Normal Z',
+      'Shared cross-section normal Z.',
+      schema.number({ description: 'Normal Z.' }),
+    ),
+    groundElevation: schema.optional(
+      'Ground elevation',
+      'Terrain height below this deck sample.',
+      schema.number({ description: 'Support ground elevation.' }),
+    ),
+    sidewalkOffset: schema.optional(
+      'Sidewalk rise',
+      'Shared sidewalk height above the deck.',
+      schema.number({ description: 'Sidewalk rise.' }),
+    ),
     elevation: schema.field(
       'Elevation',
       'Road deck elevation at this point.',
@@ -34,7 +50,12 @@ export const CityRoadBridgeInputSchema = schema.object(
       'Combined road, shoulder, and sidewalk crossing width.',
       schema.number({ description: 'Bridge deck width.', minimum: 8, maximum: 40, step: 0.5 }),
     ),
-    markingOffset: schema.optional('Marking offset', 'Distance from the start of the street to preserve paint phase.', schema.number({ description: 'Distance in world units.' }), 0),
+    markingOffset: schema.optional(
+      'Marking offset',
+      'Distance from the start of the street to preserve paint phase.',
+      schema.number({ description: 'Distance in world units.' }),
+      0,
+    ),
     laneCount: schema.field(
       'Lanes',
       'Number of traffic lanes painted on the bridge.',

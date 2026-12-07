@@ -87,7 +87,11 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
         // Evaluate the complete rotated foundation footprint, not just the center gradient.
         const support = sampleFoundation(
           (px, pz) => landscapeHeightAt(landscape, px, pz),
-          x, z, rotation, buildingWidth + 0.5, buildingDepth + 0.5,
+          x,
+          z,
+          rotation,
+          buildingWidth + 0.5,
+          buildingDepth + 0.5,
         );
         const slope = support.slope;
         if (slope > input.maximumSlope) {
@@ -137,7 +141,10 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
           continue;
         }
         placements.push({
-          x, z, rotation, y: support.datum,
+          x,
+          z,
+          rotation,
+          y: support.datum,
           foundationDepth: Math.max(input.house.foundationDepth ?? 0.17, support.depth),
         });
       }

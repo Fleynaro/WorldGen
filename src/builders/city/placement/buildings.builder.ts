@@ -7,7 +7,14 @@ import { WorldObject } from '../../../core/world/world-object';
 import { createBuildContext } from '../../../core/builders/build-context';
 import { getTerrainData, landscapeHeightAt } from '../../landscape/landscape.builder';
 import { sampleFoundation } from '../../house-placement/foundation';
-import { allocateCityLots, buildingHeightForDistance, lotEnvelope, type CityDistrict, type CityPlan, type CityLot } from '../city-plan';
+import {
+  allocateCityLots,
+  buildingHeightForDistance,
+  lotEnvelope,
+  type CityDistrict,
+  type CityPlan,
+  type CityLot,
+} from '../city-plan';
 import {
   CityBuildingsInputSchema,
   CityBuildingsPropertiesSchema,
@@ -107,12 +114,18 @@ export const cityBuildingPlacementBuilder = defineBuilder<CityBuildingsInput, Wo
       // Assess the whole reserved oriented envelope, including facade projections.
       const support = sampleFoundation(
         (x, z) => landscapeHeightAt(input.landscape, x, z),
-        lot.x, lot.z, lot.yaw, lot.envelopeWidth, lot.envelopeDepth,
+        lot.x,
+        lot.z,
+        lot.yaw,
+        lot.envelopeWidth,
+        lot.envelopeDepth,
       );
-      if (support.slope > 0.30 || support.depth > 4.5) {
+      if (support.slope > 0.3 || support.depth > 4.5) {
         rejectedLots++;
-        context.logger.debug({ lotIndex: index, district: lot.district, slope: support.slope, foundationDepth: support.depth },
-          'City lot rejected due to terrain');
+        context.logger.debug(
+          { lotIndex: index, district: lot.district, slope: support.slope, foundationDepth: support.depth },
+          'City lot rejected due to terrain',
+        );
         return;
       }
       const random = seededRandom(input.seed + index * 7919);
@@ -123,9 +136,10 @@ export const cityBuildingPlacementBuilder = defineBuilder<CityBuildingsInput, Wo
             )
           : choiceSets[lot.district];
       const availableChoices = candidates.length > 0 ? candidates : choiceSets.residential;
-      const choice = input.urbanScale === 'city' && lot.district === 'downtown' && !styleCounts.has('city.skyscraper')
-        ? choiceSets.downtown[0]!
-        : availableChoices[Math.floor(random() * availableChoices.length)]!;
+      const choice =
+        input.urbanScale === 'city' && lot.district === 'downtown' && !styleCounts.has('city.skyscraper')
+          ? choiceSets.downtown[0]!
+          : availableChoices[Math.floor(random() * availableChoices.length)]!;
       const maximumFloors =
         input.urbanScale === 'town' ? Math.min(choice.maximumFloors, 8) : choice.maximumFloors;
       const minimumFloors = Math.min(choice.minimumFloors, maximumFloors);
@@ -134,7 +148,10 @@ export const cityBuildingPlacementBuilder = defineBuilder<CityBuildingsInput, Wo
       if (choice.id === 'city.skyscraper' && input.urbanScale === 'city')
         floorCount = Math.max(floorCount, gradient + Math.round(random() * 7));
       // Cap the skyline by distance, including office towers in the commercial belt.
-      const heightLimit = input.urbanScale === 'town' ? Math.min(8, gradient) : Math.max(3, gradient + (lot.district === 'downtown' ? 10 : 0));
+      const heightLimit =
+        input.urbanScale === 'town'
+          ? Math.min(8, gradient)
+          : Math.max(3, gradient + (lot.district === 'downtown' ? 10 : 0));
       floorCount = Math.max(1, Math.min(floorCount, heightLimit, 60));
       const builder = registry.resolve({
         id: choice.id,
@@ -159,17 +176,24 @@ export const cityBuildingPlacementBuilder = defineBuilder<CityBuildingsInput, Wo
       const bounds = new THREE.Box3().setFromObject(building);
       const radiusX = Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x));
       const radiusZ = Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z));
-      if (bounds.isEmpty() || radiusX > lot.envelopeWidth / 2 + 0.001 || radiusZ > lot.envelopeDepth / 2 + 0.001) {
+      if (
+        bounds.isEmpty() ||
+        radiusX > lot.envelopeWidth / 2 + 0.001 ||
+        radiusZ > lot.envelopeDepth / 2 + 0.001
+      ) {
         rejectedLots++;
-        context.logger.warn({ lotIndex: index, builderId: choice.id, radiusX, radiusZ, envelope: lotEnvelope(lot) },
-          'Building geometry exceeds reserved lot');
+        context.logger.warn(
+          { lotIndex: index, builderId: choice.id, radiusX, radiusZ, envelope: lotEnvelope(lot) },
+          'Building geometry exceeds reserved lot',
+        );
         // An unplaced object owns its generated geometry and materials.
         const geometries = new Set<THREE.BufferGeometry>();
         const materials = new Set<THREE.Material>();
         building.traverse((node) => {
           if (!(node instanceof THREE.Mesh)) return;
           geometries.add(node.geometry);
-          for (const material of Array.isArray(node.material) ? node.material : [node.material]) materials.add(material);
+          for (const material of Array.isArray(node.material) ? node.material : [node.material])
+            materials.add(material);
         });
         geometries.forEach((geometry) => geometry.dispose());
         materials.forEach((material) => material.dispose());
@@ -180,11 +204,15 @@ export const cityBuildingPlacementBuilder = defineBuilder<CityBuildingsInput, Wo
       buildings.add(building);
       occupiedLots.push(lot);
       buildings.addAnchor({
-        id: `${buildings.metadata.id}:lot-${index}`, name: `Occupied lot ${index + 1}`,
-        type: AnchorKind.BuildingSite, description: 'Reserved oriented building footprint, including facade projections and setbacks.',
-        position: [lot.x, support.datum, lot.z], rotation: [0, lot.yaw, 0],
+        id: `${buildings.metadata.id}:lot-${index}`,
+        name: `Occupied lot ${index + 1}`,
+        type: AnchorKind.BuildingSite,
+        description: 'Reserved oriented building footprint, including facade projections and setbacks.',
+        position: [lot.x, support.datum, lot.z],
+        rotation: [0, lot.yaw, 0],
         shape: { kind: 'box', size: [lot.envelopeWidth, 0.3, lot.envelopeDepth] },
-        visible: false, tags: ['city', 'building-site', 'occupied', lot.district],
+        visible: false,
+        tags: ['city', 'building-site', 'occupied', lot.district],
       });
       styleCounts.set(choice.id, (styleCounts.get(choice.id) ?? 0) + 1);
       acceptedLots++;

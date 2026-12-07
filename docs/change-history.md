@@ -1,4 +1,4 @@
-# WorldGen Change History
+﻿# WorldGen Change History
 
 This log follows the chronological order of the user prompts in the project conversation. Prompt text is rendered faithfully in English to comply with the project's English-only language policy. The original conversation did not provide reliable per-turn timestamps, so entries are numbered instead of assigning dates.
 
@@ -559,7 +559,7 @@ This log follows the chronological order of the user prompts in the project conv
 - `pnpm build` passed with strict TypeScript checks and a production bundle. Vite reports its existing advisory that the main bundle exceeds 500 kB.
 - `pnpm format` and `pnpm format:check` passed.
 
-## 2026-12-07 — River, trail, and footbridge surface corrections
+## 2026-12-07 вЂ” River, trail, and footbridge surface corrections
 
 ### Request
 
@@ -585,7 +585,7 @@ Fix misaligned and uneven footbridges, elevated ribbon-like rivers, and flat rib
 - Added regression coverage for water/bed elevation, terrain triangle interpolation, bridge-to-trail seam alignment, and seeded texture generation. Tests have not been executed.
 - Source inspection only. The editing environment has GitHub API access but cannot resolve GitHub from the local shell and has no pnpm installation. Build, formatting, unit tests, and browser visual tests remain to be run; screenshots were not refreshed. Local GUI logs and logs/worldgen.log were not accessible.
 
-## 2026-12-07 — Terrain-aware houses, river placement and trail carts
+## 2026-12-07 вЂ” Terrain-aware houses, river placement and trail carts
 
 ### Request
 
@@ -613,7 +613,7 @@ Fit houses to sloping terrain, restore boats and water surface anchors, and gene
 
 - Added unit tests for rotated foundations, default composition, indexed anchor copy, waterline alignment, dry path placement and narrow-path rejection. Local build, formatting and browser verification are unavailable in the API-only editing environment (GitHub DNS lookup fails and pnpm is not installed). Tests have not been executed; screenshots were not refreshed. Local application logs are not available.
 
-## 2026-12-07 — Coherent city generation
+## 2026-12-07 вЂ” Coherent city generation
 
 ### Request
 
@@ -650,3 +650,31 @@ Repair city generation: roads, bridges and buildings overlap badly in both city 
 - Executed the committed pure city-plan and city-geometry algorithms after removing TypeScript-only syntax in a JavaScript isolate (not a TypeScript build or Vitest run). Checked 72 combinations of eight seeds, three footprints and three complexity settings with generated river fixtures. All graphs were connected; 4,371 candidate lots passed road, river, junction and pairwise oriented clearance checks across 2,466 street edges. Proper off-node centerline intersection checks were also run on 18 combinations. The default seed 1987 fixture yielded 19 town lots and 63 city lots before terrain/model rejection.
 - Added Vitest coverage for graph and lot invariants, merged crossings, actual bridge seam vertices, road grade, water clearance, and generated streetscape placement. Full Vitest, TypeScript, Prettier and Playwright runs remain unverified: the local shell cannot resolve GitHub or npm and dependencies are absent. Chromium is installed but the application cannot be built in this environment. No engine screenshots were refreshed. GUI logs and logs/worldgen.log are not accessible here.
 - Arbitrary overlapping elevated ramps and decorative roundabouts were deliberately removed. Actual grade-separated highway interchanges require a separate topology and clearance planner; they are not implemented in this correction.
+
+## 25. Fix City Streetscape Type Narrowing
+
+### User prompt
+
+> I made changes, but the project does not build. Please fix it.
+
+### Work completed
+
+- Fixed the TypeScript build error in the city streetscape builder. After validating the generated city plan, the builder now captures the narrowed value in a stable local constant before using it inside nested callbacks.
+- Ran the repository formatter. It also normalized formatting in previously unformatted project files listed below.
+
+### Files
+
+- [Streetscape builder](../src/builders/city/streetscape/streetscape.builder.ts)
+- [Architecture plan](architecture-plan.md), [city layout notes](city-layout-rework.md), [builder lab](../src/builder-lab.ts)
+- [Boat placement builder](../src/builders/boats/placement/boat-placement.builder.ts), [wooden bridge builder](../src/builders/bridges/wooden/bridge.builder.ts), [wooden bridge schema](../src/builders/bridges/wooden/bridge.schema.ts)
+- [Cart builder](../src/builders/carts/horse-drawn/cart.builder.ts), [cart schema](../src/builders/carts/horse-drawn/cart.schema.ts), [cart placement builder](../src/builders/carts/placement/cart-placement.builder.ts), [cart placement schema](../src/builders/carts/placement/cart-placement.schema.ts)
+- [Building geometry helpers](../src/builders/city/buildings/building-common.ts), [building schema](../src/builders/city/buildings/building.schema.ts), [city geometry](../src/builders/city/city-geometry.ts), [city plan](../src/builders/city/city-plan.ts), [city builder](../src/builders/city/city.builder.ts), [building placement builder](../src/builders/city/placement/buildings.builder.ts)
+- [City bridge builder](../src/builders/city/roads/bridge/bridge.builder.ts), [city bridge schema](../src/builders/city/roads/bridge/bridge.schema.ts), [road network builder](../src/builders/city/roads/road-network.builder.ts), [road schema](../src/builders/city/roads/road-network.schema.ts), [road surface geometry](../src/builders/city/roads/road-surface.ts), [streetscape schema](../src/builders/city/streetscape/streetscape.schema.ts)
+- [House foundation placement](../src/builders/house-placement/foundation.ts), [house placement builder](../src/builders/house-placement/house-placement.builder.ts), [house builder](../src/builders/house/house.builder.ts), [house schema](../src/builders/house/house.schema.ts)
+- [Landscape builder](../src/builders/landscape/landscape.builder.ts), [landscape schema](../src/builders/landscape/landscape.schema.ts), [trail material](../src/builders/trails/trail-material.ts), [trail builder](../src/builders/trails/trail.builder.ts), [default builder registration](../src/core/builders/register-default-builders.ts), [shared schema definitions](../src/core/schema/common.ts), [anchor model](../src/core/world/anchor.ts), [anchor debug layer](../src/viewport/anchor-debug-layer.ts), [default world](../src/world/default-world.ts)
+- [City plan tests](../tests/unit/city-plan.test.ts), [city road geometry tests](../tests/unit/city-road-geometry.test.ts), [landscape crossing tests](../tests/unit/landscape-crossings.test.ts), [surface placement tests](../tests/unit/surface-placement.test.ts), [change history](change-history.md)
+
+### Verification
+
+- `pnpm build` passed. Vite emitted its existing advisory that the main JavaScript bundle exceeds 500 kB.
+- `pnpm format` and `pnpm format:check` passed.

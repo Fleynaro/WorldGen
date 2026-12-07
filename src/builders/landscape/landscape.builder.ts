@@ -54,7 +54,11 @@ const compositionSchema = schema.object(
               outputType: ObjectKind.CartFleet,
             }),
           ),
-          settings: schema.field('Settings', 'Nested cart placement parameters.', CartPlacementSettingsSchema),
+          settings: schema.field(
+            'Settings',
+            'Nested cart placement parameters.',
+            CartPlacementSettingsSchema,
+          ),
         },
         'Optional trail cart composition.',
       ),
@@ -281,13 +285,14 @@ function carvedHeightAt(landscape: WorldObject, x: number, z: number): number {
     // Cut a submerged bed and sloping banks around the common water plane.
     const bank = data.waterLevel + THREE.MathUtils.lerp(-1.8, 0.9, smoothstep(0.22, 0.58, distance));
     const shoulder = Math.max(base, data.waterLevel + 0.9);
-    const target = distance < 0.58
-      ? bank
-      : THREE.MathUtils.lerp(
-          THREE.MathUtils.lerp(data.waterLevel + 0.9, shoulder, smoothstep(0.58, 0.8, distance)),
-          base,
-          smoothstep(0.8, 1.35, distance),
-        );
+    const target =
+      distance < 0.58
+        ? bank
+        : THREE.MathUtils.lerp(
+            THREE.MathUtils.lerp(data.waterLevel + 0.9, shoulder, smoothstep(0.58, 0.8, distance)),
+            base,
+            smoothstep(0.8, 1.35, distance),
+          );
     // At intersecting channels the lower bed takes precedence over the other bank.
     height = Math.min(height, target);
   }
@@ -548,8 +553,12 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
         const pz = (dx / length) * river.width * 0.73;
         const y = waterLevel;
         return [
-          THREE.MathUtils.clamp(point.x + px, -width / 2, width / 2), y, point.z + pz,
-          THREE.MathUtils.clamp(point.x - px, -width / 2, width / 2), y, point.z - pz,
+          THREE.MathUtils.clamp(point.x + px, -width / 2, width / 2),
+          y,
+          point.z + pz,
+          THREE.MathUtils.clamp(point.x - px, -width / 2, width / 2),
+          y,
+          point.z - pz,
         ];
       });
       const indices: number[] = [];
@@ -588,9 +597,14 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
         id: `${world.metadata.id}:river-surface-${index + 1}`,
         name: `River ${index + 1} water surface`,
         type: AnchorKind.River,
-        description: 'Indexed water surface and navigable centerline. Outer mesh edges can be hidden by banks.',
+        description:
+          'Indexed water surface and navigable centerline. Outer mesh edges can be hidden by banks.',
         position: [0, 0, 0],
-        shape: meshSurface(water, river.points.map(({ x, z }) => [x, waterLevel, z] as const), river.width * 0.75),
+        shape: meshSurface(
+          water,
+          river.points.map(({ x, z }) => [x, waterLevel, z] as const),
+          river.width * 0.75,
+        ),
         visible: true,
         tags: ['water', 'river', 'placement-surface', 'navigable'],
       });
@@ -632,7 +646,11 @@ function createWaterNormalTexture(): THREE.DataTexture {
       const v = (y / size) * Math.PI * 2;
       const wave = Math.cos(u * 3 + v * 11);
       const cross = Math.cos(u * 9 - v * 4);
-      const normal = new THREE.Vector3(-0.16 * wave - 0.21 * cross, -0.42 * wave + 0.1 * cross, 1).normalize();
+      const normal = new THREE.Vector3(
+        -0.16 * wave - 0.21 * cross,
+        -0.42 * wave + 0.1 * cross,
+        1,
+      ).normalize();
       const i = (y * size + x) * 4;
       pixels[i] = Math.round((normal.x * 0.5 + 0.5) * 255);
       pixels[i + 1] = Math.round((normal.y * 0.5 + 0.5) * 255);
@@ -698,7 +716,10 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
           builderType: BuilderKind.Trail,
           outputType: ObjectKind.Trail,
         });
-        const trails = builder.build({ landscape, seed: input.seed, ...features.trails.settings }, context.child('trails'));
+        const trails = builder.build(
+          { landscape, seed: input.seed, ...features.trails.settings },
+          context.child('trails'),
+        );
         if (features.carts?.settings.enabled) {
           const placement = registry.resolve({
             id: features.carts.builderId,

@@ -62,7 +62,11 @@ export const CityBuildingPropertiesSchema = BaseObjectPropertiesSchema.extend(
       'Building footprint depth.',
       schema.number({ description: 'Building depth.' }),
     ),
-    foundationDepth: schema.field('Foundation depth', 'Buried foundation depth.', schema.number({ description: 'Support depth.' })),
+    foundationDepth: schema.field(
+      'Foundation depth',
+      'Buried foundation depth.',
+      schema.number({ description: 'Support depth.' }),
+    ),
     floorCount: schema.field('Floors', 'Number of stories.', schema.number({ description: 'Story count.' })),
     height: schema.field(
       'Height',

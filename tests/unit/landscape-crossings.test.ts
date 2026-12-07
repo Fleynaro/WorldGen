@@ -48,7 +48,11 @@ describe('river and trail geometry contracts', () => {
     const terrain = landscape.getObjectByName('landscape:terrain-surface') as THREE.Mesh;
     landscape.updateMatrixWorld(true);
     const ray = new THREE.Raycaster();
-    for (const [x, z] of [[0.71, 2.31], [14.7, -17.8], [-56.2, 32.6]]) {
+    for (const [x, z] of [
+      [0.71, 2.31],
+      [14.7, -17.8],
+      [-56.2, 32.6],
+    ]) {
       ray.set(new THREE.Vector3(x, 1000, z), new THREE.Vector3(0, -1, 0));
       const hit = ray.intersectObject(terrain)[0];
       expect(hit).toBeDefined();
@@ -61,7 +65,10 @@ describe('river and trail geometry contracts', () => {
     // Force an approach on each side of the meander without depending on random clearing placement.
     landscape.userData.terrainData = {
       ...getTerrainData(landscape),
-      clearings: [{ x: 0, z: -95, radius: 17 }, { x: 0, z: 95, radius: 17 }],
+      clearings: [
+        { x: 0, z: -95, radius: 17 },
+        { x: 0, z: 95, radius: 17 },
+      ],
     };
     const network = trailBuilder.build(
       { ...defaultTrailSettings, landscape, seed: 1987, trailCount: 1 },
@@ -69,7 +76,8 @@ describe('river and trail geometry contracts', () => {
     );
     landscape.updateMatrixWorld(true);
     const bridges = network.children.filter(
-      (child): child is WorldObject => child instanceof WorldObject && child.metadata.builderId === 'bridge.wooden',
+      (child): child is WorldObject =>
+        child instanceof WorldObject && child.metadata.builderId === 'bridge.wooden',
     );
     expect(bridges.length).toBeGreaterThan(0);
     const dryVertices: THREE.Vector3[] = [];

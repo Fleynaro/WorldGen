@@ -62,7 +62,10 @@ export function footprintHitsPolyline(
     let enter = 0;
     let leave = 1;
     let valid = true;
-    for (const [start, delta, half] of [[a.x, b.x - a.x, hx], [a.z, b.z - a.z, hz]]) {
+    for (const [start, delta, half] of [
+      [a.x, b.x - a.x, hx],
+      [a.z, b.z - a.z, hz],
+    ]) {
       if (Math.abs(delta!) < 1e-9) {
         if (Math.abs(start!) > half!) valid = false;
       } else {
@@ -79,23 +82,35 @@ export function footprintHitsPolyline(
 
 export function footprintHitsPoint(rect: OrientedFootprint, point: CityPoint, radius: number): boolean {
   const p = footprintLocal(rect, point);
-  return Math.hypot(Math.max(0, Math.abs(p.x) - rect.width / 2), Math.max(0, Math.abs(p.z) - rect.depth / 2)) < radius;
+  return (
+    Math.hypot(Math.max(0, Math.abs(p.x) - rect.width / 2), Math.max(0, Math.abs(p.z) - rect.depth / 2)) <
+    radius
+  );
 }
 
 export function polylineLengths(points: readonly CityPoint[]): number[] {
   const lengths = [0];
   for (let i = 1; i < points.length; i++)
-    lengths.push(lengths[i - 1]! + Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z));
+    lengths.push(
+      lengths[i - 1]! + Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z),
+    );
   return lengths;
 }
 
 export function samplePolyline(points: readonly CityPoint[], lengths: readonly number[], distance: number) {
   const clamped = Math.max(0, Math.min(lengths.at(-1) ?? 0, distance));
-  const index = Math.max(1, lengths.findIndex((value) => value >= clamped));
+  const index = Math.max(
+    1,
+    lengths.findIndex((value) => value >= clamped),
+  );
   const a = points[index - 1]!;
   const b = points[index]!;
   const span = Math.max(1e-9, lengths[index]! - lengths[index - 1]!);
   const t = (clamped - lengths[index - 1]!) / span;
-  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t,
-    dx: (b.x - a.x) / span, dz: (b.z - a.z) / span };
+  return {
+    x: a.x + (b.x - a.x) * t,
+    z: a.z + (b.z - a.z) * t,
+    dx: (b.x - a.x) / span,
+    dz: (b.z - a.z) / span,
+  };
 }

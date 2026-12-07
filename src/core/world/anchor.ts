@@ -198,9 +198,7 @@ export function anchorMesh(anchor: ObjectAnchor, color: AnchorDebugColor): THREE
   } else {
     const positions = anchor.shape.vertices.flatMap((point) => [...point]);
     // Indexed surfaces preserve the original mesh topology instead of fanning across meanders.
-    const indices = anchor.shape.kind === 'surface' && anchor.shape.indices
-      ? [...anchor.shape.indices]
-      : [];
+    const indices = anchor.shape.kind === 'surface' && anchor.shape.indices ? [...anchor.shape.indices] : [];
     if (indices.length === 0)
       for (let i = 1; i < anchor.shape.vertices.length - 1; i++) indices.push(0, i, i + 1);
     const geometry = new THREE.BufferGeometry();

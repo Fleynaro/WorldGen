@@ -259,10 +259,12 @@ function makePreviewCase(builderId: string): PreviewCase {
       return { input: { ...defaultCartInput, seed }, fixtures: {} };
     case 'placement.trail-carts': {
       const landscape = createBaseLandscape(seed);
-      const trails = registry.require('trail.network').build(
-        { landscape, seed, ...defaultTrailSettings, trailCount: 3 },
-        createBuildContext(seed, 'builder-lab-fixture-trails', registry),
-      );
+      const trails = registry
+        .require('trail.network')
+        .build(
+          { landscape, seed, ...defaultTrailSettings, trailCount: 3 },
+          createBuildContext(seed, 'builder-lab-fixture-trails', registry),
+        );
       return {
         input: { trails: { $fixture: 'trails' }, seed, ...defaultCartPlacementSettings, cartCount: 1 },
         fixtures: { landscape, trails },

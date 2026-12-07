@@ -5,7 +5,11 @@ import { BuilderRegistry } from '../../src/core/builders/builder-registry';
 import { BaseObjectPropertiesSchema, ObjectKind } from '../../src/core/schema/common';
 import { WorldObject } from '../../src/core/world/world-object';
 import { AnchorKind, meshSurface } from '../../src/core/world/anchor';
-import { landscapeBuilder, landscapeWaterLevel, landscapeHeightAt } from '../../src/builders/landscape/landscape.builder';
+import {
+  landscapeBuilder,
+  landscapeWaterLevel,
+  landscapeHeightAt,
+} from '../../src/builders/landscape/landscape.builder';
 import { defaultLandscapeInput } from '../../src/builders/landscape/landscape.schema';
 import { rowboatBuilder } from '../../src/builders/boats/rowboat/rowboat.builder';
 import { boatPlacementBuilder } from '../../src/builders/boats/placement/boat-placement.builder';
@@ -22,8 +26,12 @@ vi.mock('../../src/core/logging/logger', () => {
 
 function dryTrail(width: number): WorldObject {
   const trail = new WorldObject({
-    id: 'test-trail', objectType: ObjectKind.Trail, displayName: 'Test trail',
-    description: 'A level test fixture.', builderId: 'test.trail', seed: 1,
+    id: 'test-trail',
+    objectType: ObjectKind.Trail,
+    displayName: 'Test trail',
+    description: 'A level test fixture.',
+    builderId: 'test.trail',
+    seed: 1,
     propertySchema: BaseObjectPropertiesSchema,
     properties: { displayName: 'Test trail', description: 'Test fixture.' },
   });
@@ -33,10 +41,22 @@ function dryTrail(width: number): WorldObject {
   mesh.name = 'test:dry';
   trail.add(mesh);
   trail.addAnchor({
-    id: 'test-trail:dry-surface', type: AnchorKind.Trail, name: 'Dry surface',
-    description: 'An indexed flat path.', position: [0, 0, 0],
-    shape: meshSurface(mesh, [[0, 0, -50], [0, 0, 0], [0, 0, 50]], width),
-    visible: true, tags: ['dry', 'trail', 'placement-surface'],
+    id: 'test-trail:dry-surface',
+    type: AnchorKind.Trail,
+    name: 'Dry surface',
+    description: 'An indexed flat path.',
+    position: [0, 0, 0],
+    shape: meshSurface(
+      mesh,
+      [
+        [0, 0, -50],
+        [0, 0, 0],
+        [0, 0, 50],
+      ],
+      width,
+    ),
+    visible: true,
+    tags: ['dry', 'trail', 'placement-surface'],
   });
   return trail;
 }
@@ -71,7 +91,10 @@ describe('surface-driven placement', () => {
     expect(surface).toBeDefined();
     if (surface?.shape.kind !== 'surface') throw new Error('Expected water surface');
     expect(surface.shape.indices?.length).toBeGreaterThan(0);
-    const fleet = boatPlacementBuilder.build({ ...defaultBoatPlacementSettings, landscape, seed: 123, boatCount: 2 }, context.child('boats'));
+    const fleet = boatPlacementBuilder.build(
+      { ...defaultBoatPlacementSettings, landscape, seed: 123, boatCount: 2 },
+      context.child('boats'),
+    );
     expect(fleet.children).toHaveLength(2);
     for (const boat of fleet.children) {
       if (!(boat instanceof WorldObject)) throw new Error('Expected boat');

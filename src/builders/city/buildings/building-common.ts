@@ -174,14 +174,16 @@ export function createCityBuildingBuilder(architecture: CityArchitecture, id: st
       const tierBreak = Math.max(1, Math.floor(floors * 0.66));
       const upperBreak = Math.max(tierBreak + 1, Math.floor(floors * 0.86));
       const tiered = architecture === 'skyscraper' && floors >= 10;
-      const floorScale = (floor: number) => tiered
-        ? floor >= upperBreak ? 0.66 : floor >= tierBreak ? 0.82 : 1
-        : 1;
+      const floorScale = (floor: number) =>
+        tiered ? (floor >= upperBreak ? 0.66 : floor >= tierBreak ? 0.82 : 1) : 1;
       const addMass = (first: number, last: number, scale: number) => {
         if (last <= first) return;
         const height = (last - first) * storyHeight;
-        const body = new THREE.Mesh(new THREE.BoxGeometry(input.width * scale, height, input.depth * scale), facade);
-        body.position.y = (first + last) * storyHeight / 2;
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(input.width * scale, height, input.depth * scale),
+          facade,
+        );
+        body.position.y = ((first + last) * storyHeight) / 2;
         body.name = `architecture:${architecture}:body:${first}`;
         body.castShadow = true;
         body.receiveShadow = true;
@@ -198,7 +200,10 @@ export function createCityBuildingBuilder(architecture: CityArchitecture, id: st
 
       // The support stays beneath the level building datum, independently of the facade design.
       const foundationDepth = input.foundationDepth ?? 0.2;
-      const foundation = new THREE.Mesh(new THREE.BoxGeometry(input.width + 0.25, foundationDepth, input.depth + 0.25), accent);
+      const foundation = new THREE.Mesh(
+        new THREE.BoxGeometry(input.width + 0.25, foundationDepth, input.depth + 0.25),
+        accent,
+      );
       foundation.position.y = -foundationDepth / 2;
       foundation.name = 'architecture:foundation';
       foundation.castShadow = true;
@@ -223,14 +228,20 @@ export function createCityBuildingBuilder(architecture: CityArchitecture, id: st
 
       if (architecture === 'detached-house' || architecture === 'warehouse') {
         // A rectangular gable matches both footprint dimensions (a square cone does not).
-        const roofHeight = Math.min(input.width * 0.34, input.depth * (architecture === 'warehouse' ? 0.22 : 0.32));
+        const roofHeight = Math.min(
+          input.width * 0.34,
+          input.depth * (architecture === 'warehouse' ? 0.22 : 0.32),
+        );
         const w = input.width / 2 + 0.35;
         const d = input.depth / 2 + 0.35;
         const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute([
-          -w, 0, -d, w, 0, -d, w, 0, d, -w, 0, d,
-          0, roofHeight, -d, 0, roofHeight, d,
-        ], 3));
+        geometry.setAttribute(
+          'position',
+          new THREE.Float32BufferAttribute(
+            [-w, 0, -d, w, 0, -d, w, 0, d, -w, 0, d, 0, roofHeight, -d, 0, roofHeight, d],
+            3,
+          ),
+        );
         geometry.setIndex([0, 4, 1, 3, 2, 5, 0, 3, 5, 0, 5, 4, 4, 5, 2, 4, 2, 1, 0, 1, 2, 0, 2, 3]);
         geometry.computeVertexNormals();
         const ridge = new THREE.Mesh(geometry, roof);
@@ -318,10 +329,7 @@ export function createCityBuildingBuilder(architecture: CityArchitecture, id: st
           building.add(fin);
         }
         if (architecture === 'skyscraper') {
-          const crown = new THREE.Mesh(
-            new THREE.BoxGeometry(roofWidth * 0.65, 5, roofDepth * 0.65),
-            accent,
-          );
+          const crown = new THREE.Mesh(new THREE.BoxGeometry(roofWidth * 0.65, 5, roofDepth * 0.65), accent);
           crown.position.y = bodyHeight + 2.5;
           crown.name = 'architecture:skyscraper:crown';
           building.add(crown);
@@ -354,14 +362,24 @@ export function createCityBuildingBuilder(architecture: CityArchitecture, id: st
           clockTower.name = 'architecture:civic:clock-tower';
           clockTower.castShadow = true;
           building.add(clockTower);
-          const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.98, 24), new THREE.MeshStandardMaterial({ color: '#e6ddc3' }));
+          const clockFace = new THREE.Mesh(
+            new THREE.CircleGeometry(0.98, 24),
+            new THREE.MeshStandardMaterial({ color: '#e6ddc3' }),
+          );
           clockFace.position.set(0, bodyHeight + 3.2, 1.72);
           clockFace.name = 'architecture:civic:clock-face';
           building.add(clockFace);
-          for (const [angle, length] of [[0.8, 0.7], [-0.45, 0.48]]) {
+          for (const [angle, length] of [
+            [0.8, 0.7],
+            [-0.45, 0.48],
+          ]) {
             const hand = new THREE.Mesh(new THREE.BoxGeometry(0.065, length!, 0.035), roof);
             hand.rotation.z = angle!;
-            hand.position.set(-Math.sin(angle!) * length! / 2, bodyHeight + 3.2 + Math.cos(angle!) * length! / 2, 1.76);
+            hand.position.set(
+              (-Math.sin(angle!) * length!) / 2,
+              bodyHeight + 3.2 + (Math.cos(angle!) * length!) / 2,
+              1.76,
+            );
             building.add(hand);
           }
         }
@@ -380,7 +398,10 @@ export function createCityBuildingBuilder(architecture: CityArchitecture, id: st
       entrance.position.set(0, 1.6, input.depth * 0.5 + 0.14);
       entrance.name = `architecture:${architecture}:entrance`;
       building.add(entrance);
-      const roofUnitCount = architecture === 'detached-house' || architecture === 'warehouse' || architecture === 'skyscraper' ? 0 : 2;
+      const roofUnitCount =
+        architecture === 'detached-house' || architecture === 'warehouse' || architecture === 'skyscraper'
+          ? 0
+          : 2;
       for (let index = 0; index < roofUnitCount; index++) {
         const unit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4 + (index % 2), 2), roof);
         unit.position.set(
@@ -409,15 +430,18 @@ export function createCityBuildingBuilder(architecture: CityArchitecture, id: st
         type: AnchorKind.PlacementSurface,
         description: 'Top surface reserved for rooftop equipment and utilities.',
         position: pitchedRoof instanceof THREE.Mesh ? [0, 0, 0] : [0, bodyHeight, 0],
-        shape: pitchedRoof instanceof THREE.Mesh ? meshSurface(pitchedRoof) : {
-          kind: 'surface',
-          vertices: [
-            [-roofWidth / 2, 0, -roofDepth / 2],
-            [roofWidth / 2, 0, -roofDepth / 2],
-            [roofWidth / 2, 0, roofDepth / 2],
-            [-roofWidth / 2, 0, roofDepth / 2],
-          ],
-        },
+        shape:
+          pitchedRoof instanceof THREE.Mesh
+            ? meshSurface(pitchedRoof)
+            : {
+                kind: 'surface',
+                vertices: [
+                  [-roofWidth / 2, 0, -roofDepth / 2],
+                  [roofWidth / 2, 0, -roofDepth / 2],
+                  [roofWidth / 2, 0, roofDepth / 2],
+                  [-roofWidth / 2, 0, roofDepth / 2],
+                ],
+              },
         visible: false,
         tags: ['city', 'building', 'roof', 'placement-surface'],
       });

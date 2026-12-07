@@ -63,7 +63,11 @@ export const bridgeBuilder = defineBuilder<BridgeBuilderInput, WorldObject>({
         index % 5 === 0 ? darkWood : wood,
       );
       plank.rotation.x = -angle;
-      plank.position.set(0, y - Math.cos(angle) * input.deckThickness / 2, z + Math.sin(angle) * input.deckThickness / 2);
+      plank.position.set(
+        0,
+        y - (Math.cos(angle) * input.deckThickness) / 2,
+        z + (Math.sin(angle) * input.deckThickness) / 2,
+      );
       plank.name = `bridge:deck-board:${index + 1}`;
       plank.castShadow = true;
       plank.receiveShadow = true;
@@ -88,8 +92,19 @@ export const bridgeBuilder = defineBuilder<BridgeBuilderInput, WorldObject>({
           const toZ = -halfLength + ((index + 1) / railSegments) * input.length;
           const middleZ = (fromZ + toZ) / 2;
           const slope = (deckProfile(toZ) - deckProfile(fromZ)) / (toZ - fromZ);
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, Math.hypot(toZ - fromZ, deckProfile(toZ) - deckProfile(fromZ)) + 0.06), darkWood);
-          rail.position.set(side * sideOffset, (deckProfile(fromZ) + deckProfile(toZ)) / 2 + input.railHeight, middleZ);
+          const rail = new THREE.Mesh(
+            new THREE.BoxGeometry(
+              0.14,
+              0.16,
+              Math.hypot(toZ - fromZ, deckProfile(toZ) - deckProfile(fromZ)) + 0.06,
+            ),
+            darkWood,
+          );
+          rail.position.set(
+            side * sideOffset,
+            (deckProfile(fromZ) + deckProfile(toZ)) / 2 + input.railHeight,
+            middleZ,
+          );
           rail.rotation.x = -Math.atan(slope);
           rail.name = `bridge:handrail:${side}:${index + 1}`;
           rail.castShadow = true;

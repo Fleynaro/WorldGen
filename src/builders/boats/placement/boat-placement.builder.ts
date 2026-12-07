@@ -65,9 +65,13 @@ export const boatPlacementBuilder = defineBuilder<BoatPlacementBuilderInput, Wor
     const riverRoutes = landscape.getAnchor(AnchorKind.River).flatMap((anchor) => {
       if (anchor.shape.kind !== 'surface' || !anchor.shape.centerline) return [];
       if ((anchor.shape.width ?? 0) < input.boat.width) return [];
-      return [anchor.shape.centerline.map(([x, y, z]) => ({
-        x: x + anchor.position[0], y: y + anchor.position[1], z: z + anchor.position[2],
-      }))];
+      return [
+        anchor.shape.centerline.map(([x, y, z]) => ({
+          x: x + anchor.position[0],
+          y: y + anchor.position[1],
+          z: z + anchor.position[2],
+        })),
+      ];
     });
     const random = createBuildContext(input.seed, context.namespace).random;
     const candidates = riverRoutes.flatMap((route) =>

@@ -8,7 +8,6 @@ import { schema } from '../../core/schema/schema';
 import { CityBuilderInputSchema, type CityBuilderInput } from './city.schema';
 import type { CityPlan } from './city-plan';
 
-
 const CityPropertiesSchema = BaseObjectPropertiesSchema.extend(
   {
     footprint: schema.field(

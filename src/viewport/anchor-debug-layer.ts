@@ -57,7 +57,8 @@ export class AnchorDebugLayer {
           const helper = anchorMesh(anchor, colors[anchor.type] ?? '#f4c95d');
           // Scaling indexed geometry would move distant vertices away from their real surface.
           if (anchor.id === selectedAnchorId) {
-            if (anchor.shape.kind === 'point' || anchor.shape.kind === 'box') helper.scale.multiplyScalar(1.12);
+            if (anchor.shape.kind === 'point' || anchor.shape.kind === 'box')
+              helper.scale.multiplyScalar(1.12);
             if (helper instanceof THREE.Mesh && helper.material instanceof THREE.MeshBasicMaterial) {
               helper.material.color.set('#ffffff');
               helper.material.opacity = 1;
