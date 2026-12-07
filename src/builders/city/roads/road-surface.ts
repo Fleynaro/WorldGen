@@ -23,6 +23,7 @@ export function roadMaterials() {
   return {
     asphalt: new THREE.MeshStandardMaterial({ color: '#464a4c', roughness: 0.94 }),
     sidewalk: new THREE.MeshStandardMaterial({ color: '#b5b2a8', roughness: 0.91 }),
+    junctionPaving: new THREE.MeshStandardMaterial({ color: '#b5b2a8', roughness: 0.91, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
     concrete: new THREE.MeshStandardMaterial({ color: '#8f918b', roughness: 0.88 }),
     white: new THREE.MeshStandardMaterial({ color: '#e8e6d9', roughness: 0.82 }),
     yellow: new THREE.MeshStandardMaterial({ color: '#d9ba55', roughness: 0.82 }),
@@ -100,13 +101,13 @@ export function addLaneMarkings(
     const b = samples[i]!;
     const length = Math.hypot(b.x - a.x, b.z - a.z);
     if (length < 1e-6) continue;
-    const phase = distance % 7;
-    const end = Math.min(length, Math.max(0, 3 - phase));
-    const start = phase < 3 ? 0 : Math.min(length, 7 - phase);
     const intervals: [number, number][] = [];
-    if (end > 0.02) intervals.push([0, end]);
-    if (phase >= 3 && start < length - 0.02) intervals.push([start, Math.min(length, start + 3)]);
-    if (phase < 3 && 7 - phase < length - 0.02) intervals.push([7 - phase, Math.min(length, 10 - phase)]);
+    // Global dash phase is independent of mesh segmentation and bridge seams.
+    for (let dash = Math.floor(distance / 7) * 7; dash < distance + length; dash += 7) {
+      const start = Math.max(0, dash - distance);
+      const end = Math.min(length, dash + 3 - distance);
+      if (end - start > 0.02) intervals.push([start, end]);
+    }
     const interpolate = (t: number): RoadSample => {
       const nx = THREE.MathUtils.lerp(a.normalX, b.normalX, t);
       const nz = THREE.MathUtils.lerp(a.normalZ, b.normalZ, t);

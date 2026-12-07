@@ -140,7 +140,7 @@ function hull(points: THREE.Vector3[]): THREE.Vector3[] {
   return [...half(sorted).slice(0, -1), ...half(sorted.reverse()).slice(0, -1)];
 }
 
-function addJunction(root: WorldObject, junction: Junction, materials: RoadMaterials, index: number): void {
+function addJunction(root: WorldObject, landscape: WorldObject, junction: Junction, materials: RoadMaterials, index: number): void {
   const makePatch = (extra: number, y: number, material: THREE.Material, suffix: string) => {
     const corners: THREE.Vector3[] = [];
     const radius = Math.max(...junction.arms.map((arm) => arm.width / 2)) + extra;
@@ -163,7 +163,20 @@ function addJunction(root: WorldObject, junction: Junction, materials: RoadMater
     return mesh;
   };
   // Concrete underlay avoids curb lines and competing lane paint inside the intersection.
-  makePatch(SIDEWALK_WIDTH, junction.elevation - 0.018, materials.sidewalk, 'paving');
+  const paving = makePatch(SIDEWALK_WIDTH, junction.elevation, materials.junctionPaving, 'paving');
+  // Close the raised intersection to the ground, including the corners between arms.
+  const perimeter = paving.geometry.getAttribute('position');
+  const walls: number[] = [];
+  const wallIndices: number[] = [];
+  for (let i = 0; i < perimeter.count; i++) {
+    const x = perimeter.getX(i);
+    const z = perimeter.getZ(i);
+    walls.push(x, junction.elevation, z, x, landscapeHeightAt(landscape, x, z) - 0.08, z);
+    const a = i * 2;
+    const b = ((i + 1) % perimeter.count) * 2;
+    wallIndices.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  root.add(makeMesh('city-junction:' + index + ':foundation', walls, wallIndices, materials.concrete));
   const asphalt = makePatch(0, junction.elevation, materials.asphalt, 'asphalt');
   root.addAnchor({
     id: `${root.metadata.id}:junction-${index}`, name: `Street junction ${index + 1}`,
@@ -184,8 +197,9 @@ function addEmbankment(root: WorldObject, landscape: WorldObject, rows: readonly
       positions.push(...top.toArray(), ...bottom.toArray());
       if (i + 1 < rows.length) {
         const a = i * 2;
-        if (side > 0) indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-        else indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        // Outward-facing fascia: the positive offset is on the left of travel.
+        if (side > 0) indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        else indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
       }
     });
     root.add(makeMesh(name + ':shoulder:' + side, positions, indices, materials.concrete));
@@ -260,7 +274,7 @@ export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldO
       }
       addDry(cursor, samples.length - 1);
     }
-    Array.from(junctions.values()).forEach((junction, index) => addJunction(roadNetwork, junction, materials, index));
+    Array.from(junctions.values()).forEach((junction, index) => addJunction(roadNetwork, landscape, junction, materials, index));
     roadNetwork.userData.cityRoadPlan = plan;
     roadNetwork.userData.cityRoadProfiles = profiles;
     roadNetwork.setProperty('bridgeCount', bridgeCount);

@@ -70,8 +70,9 @@ export const cityRoadBridgeBuilder = defineBuilder<CityRoadBridgeInput, WorldObj
           ...crossPoint(row, side * half, -slab).toArray());
         if (i + 1 < samples.length) {
           const a = i * 2;
-          if (side > 0) indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-          else indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          // Outward-facing fascia: the positive offset is on the left of travel.
+        if (side > 0) indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        else indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
         }
       });
       bridge.add(makeMesh('bridge:fascia:' + side, positions, indices, materials.concrete));

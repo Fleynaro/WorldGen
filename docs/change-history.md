@@ -625,6 +625,7 @@ Repair city generation: roads, bridges and buildings overlap badly in both city 
 - Rendered trimmed street mouths and shared paved junctions. Added a shared road/bridge cross-section mesh contract, constrained grade propagation, full lane marking strips, shoulder fill, segmented bridge rails and solid fascia. River bridge runs share exact approach rows and supports use terrain elevations.
 - Increased block spacing and sampled frontage centers first, retaining useful lot counts without weakening oriented geometry checks. Validated actual building bounds before placement, added variable-depth foundations, individual occupied lot anchors, corrected rectangular gabled roofs and applied height falloff to office towers.
 - Replaced fake medians and arbitrary sign coordinates with actual dry sidewalk placement and clearance-checked pocket parks. The streetscape receives occupied building envelopes from the composition.
+- Corrected outward-facing fascia, junction paving depth and support walls, continuous paint phase, and added graph/lot regression coverage.
 - Detailed design and implementation sequence: [city layout rework](city-layout-rework.md).
 
 ### Files
@@ -636,3 +637,5 @@ Repair city generation: roads, bridges and buildings overlap badly in both city 
 - [Building placement](../src/builders/city/placement/buildings.builder.ts), [building geometry](../src/builders/city/buildings/building-common.ts), [building schema](../src/builders/city/buildings/building.schema.ts)
 
 - [Streetscape builder](../src/builders/city/streetscape/streetscape.builder.ts), [streetscape schema](../src/builders/city/streetscape/streetscape.schema.ts)
+
+- [City planning tests](../tests/unit/city-plan.test.ts)

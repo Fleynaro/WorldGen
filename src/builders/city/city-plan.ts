@@ -257,7 +257,7 @@ export function allocateCityLots(
         if (plan.roads.some((r) => footprintHitsPolyline(rect, r.points, roadHalfWidth(r) + 0.8))) continue;
         if (plan.junctions.some((p) => footprintHitsPoint(rect, p, JUNCTION_CLEARANCE))) continue;
         if (options.rivers.some((r) => footprintHitsPolyline(rect, r.points, r.width * 0.84 + 2))) continue;
-        if (lots.some((lot) => footprintsOverlap(rect, lotEnvelope(lot), 1.5)) continue;
+        if (lots.some((lot) => footprintsOverlap(rect, lotEnvelope(lot), 1.5))) continue;
         lots.push({ x, z, yaw, width, depth, envelopeWidth, envelopeDepth,
           district: districtAtDistance(radialDistance, plan.downtownRadius), distanceToDowntown: radialDistance });
       }
