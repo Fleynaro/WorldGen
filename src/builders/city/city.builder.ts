@@ -6,6 +6,8 @@ import { AnchorKind } from '../../core/world/anchor';
 import { BaseObjectPropertiesSchema } from '../../core/schema/common';
 import { schema } from '../../core/schema/schema';
 import { CityBuilderInputSchema, type CityBuilderInput } from './city.schema';
+import type { CityPlan } from './city-plan';
+import { getTerrainData } from '../landscape/landscape.builder';
 import { createCityPlan } from './city-plan';
 
 const CityPropertiesSchema = BaseObjectPropertiesSchema.extend(
@@ -50,7 +52,8 @@ export const cityBuilder = defineBuilder<CityBuilderInput, WorldObject>({
     const input = CityBuilderInputSchema.parse(rawInput, 'city.input');
     const plan = createCityPlan({
       seed: input.seed,
-      footprint: input.footprint,
+      footprint: Math.min(input.footprint, Number(input.landscape.properties.width) * 0.94),
+      rivers: getTerrainData(input.landscape).rivers,
       roadComplexity: input.roadComplexity,
       buildingDensity: input.buildingDensity,
     });
@@ -96,6 +99,12 @@ export const cityBuilder = defineBuilder<CityBuilderInput, WorldObject>({
         context.child('roads'),
       );
     city.add(roads);
+    // Use the actual road builder's graph as the authoritative composition metadata.
+    const renderedPlan = roads.userData.cityRoadPlan as CityPlan | undefined;
+    if (renderedPlan) {
+      city.userData.cityPlan = renderedPlan;
+      city.setProperty('roadCount', renderedPlan.roads.length);
+    }
     const buildings = registry
       .resolve({
         id: input.buildingsBuilderId,

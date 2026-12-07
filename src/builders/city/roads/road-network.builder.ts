@@ -1,20 +1,15 @@
 import * as THREE from 'three';
-import { BuilderKind, ObjectKind } from '../../../core/schema/common';
+import { BuilderKind, ObjectKind, BaseObjectPropertiesSchema } from '../../../core/schema/common';
 import { stableId } from '../../../core/builders/build-context';
 import { defineBuilder } from '../../../core/builders/builder-registry';
-import { AnchorKind } from '../../../core/world/anchor';
+import { AnchorKind, meshSurface } from '../../../core/world/anchor';
 import { WorldObject } from '../../../core/world/world-object';
-import { getTerrainData, landscapeHeightAt, landscapeWaterLevel } from '../../landscape/landscape.builder';
-import {
-  createCityPlan,
-  findRiverCrossings,
-  type CityPlan,
-  type CityPoint,
-  type CityRoadRoute,
-} from '../city-plan';
-import { CityRoadNetworkInputSchema, type CityRoadNetworkInput } from './road-network.schema';
-import { BaseObjectPropertiesSchema } from '../../../core/schema/common';
 import { schema } from '../../../core/schema/schema';
+import { getTerrainData, landscapeHeightAt, landscapeWaterLevel } from '../../landscape/landscape.builder';
+import { createCityPlan, findRiverCrossings, type CityPlan, type CityPoint, type CityRoadRoute } from '../city-plan';
+import { JUNCTION_TRIM, SIDEWALK_WIDTH, pointKey, polylineLengths, roadHalfWidth, samplePolyline } from '../city-geometry';
+import { addLaneMarkings, addRoadSurface, crossPoint, makeMesh, roadMaterials, ROAD_SURFACE_OFFSET, SIDEWALK_RISE, type RoadMaterials, type RoadProfile, type RoadSample } from './road-surface';
+import { CityRoadNetworkInputSchema, type CityRoadNetworkInput } from './road-network.schema';
 
 const CityRoadPropertiesSchema = BaseObjectPropertiesSchema.extend(
   {
@@ -37,289 +32,239 @@ const CityRoadPropertiesSchema = BaseObjectPropertiesSchema.extend(
   'City street network overview.',
 );
 
-type RoadSample = CityPoint & { readonly elevation: number };
 
-function makeStrip(
-  samples: readonly RoadSample[],
-  width: number,
-  material: THREE.Material,
-  name: string,
-): THREE.Mesh {
-  const positions: number[] = [];
-  const indices: number[] = [];
-  samples.forEach((point, index) => {
-    const previous = samples[Math.max(0, index - 1)]!;
-    const next = samples[Math.min(samples.length - 1, index + 1)]!;
-    const dx = next.x - previous.x;
-    const dz = next.z - previous.z;
-    const length = Math.hypot(dx, dz) || 1;
-    const nx = (-dz / length) * width * 0.5;
-    const nz = (dx / length) * width * 0.5;
-    positions.push(point.x + nx, point.elevation, point.z + nz, point.x - nx, point.elevation, point.z - nz);
-    if (index < samples.length - 1) {
-      const offset = index * 2;
-      indices.push(offset, offset + 2, offset + 1, offset + 1, offset + 2, offset + 3);
-    }
-  });
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = name;
-  mesh.receiveShadow = true;
-  return mesh;
-}
+type Junction = { readonly point: CityPoint; readonly arms: { sample: RoadSample; width: number }[]; elevation: number };
 
-function addLaneDashes(
-  root: THREE.Group,
-  samples: readonly RoadSample[],
-  route: CityRoadRoute,
-  material: THREE.Material,
-): number {
-  let dashCount = 0;
-  const stride = route.roadClass === 'local' ? 3 : 2;
-  for (let index = 0; index < samples.length - 1; index += stride) {
-    const start = samples[index]!;
-    const end = samples[Math.min(index + 1, samples.length - 1)]!;
-    const distance = Math.hypot(end.x - start.x, end.z - start.z);
-    if (distance < 0.4) continue;
-    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, Math.min(3.2, distance * 0.8)), material);
-    dash.position.set(
-      (start.x + end.x) / 2,
-      (start.elevation + end.elevation) / 2 + 0.035,
-      (start.z + end.z) / 2,
-    );
-    dash.rotation.y = Math.atan2(end.x - start.x, end.z - start.z);
-    dash.name = `${route.id}:lane-dash:${dashCount}`;
-    root.add(dash);
-    dashCount++;
+function groundAcross(landscape: WorldObject, point: CityPoint, nx: number, nz: number, half: number): number {
+  let height = -Infinity;
+  const steps = Math.max(2, Math.ceil(half * 2 / 1.2));
+  for (let i = 0; i <= steps; i++) {
+    const offset = (i / steps * 2 - 1) * half;
+    height = Math.max(height, landscapeHeightAt(landscape, point.x + nx * offset, point.z + nz * offset));
   }
-  return dashCount;
+  return height;
 }
 
-function routeToSamples(landscape: WorldObject, route: CityRoadRoute): RoadSample[] {
-  const count = route.points.length;
-  return route.points.map((point, index) => {
-    const ramp =
-      point.elevationOffset ??
-      (route.elevated ? Math.sin((index / Math.max(1, count - 1)) * Math.PI) * 4.5 : 0);
+/** The complete route supplies the tangent even when its mesh is split at a bridge seam. */
+function buildProfile(landscape: WorldObject, route: CityRoadRoute, junctions: Map<string, Junction>): RoadProfile {
+  const lengths = polylineLengths(route.points);
+  const length = lengths.at(-1)!;
+  const trim = Math.min(JUNCTION_TRIM, length * 0.32);
+  const usable = length - trim * 2;
+  const count = Math.max(2, Math.ceil(usable / 1.8));
+  const rivers = getTerrainData(landscape).rivers;
+  const samples: RoadSample[] = Array.from({ length: count + 1 }, (_, i) => {
+    const distance = trim + i / count * usable;
+    const p = samplePolyline(route.points, lengths, distance);
+    const before = samplePolyline(route.points, lengths, Math.max(0, distance - 0.8));
+    const after = samplePolyline(route.points, lengths, Math.min(length, distance + 0.8));
+    const norm = Math.hypot(after.x - before.x, after.z - before.z) || 1;
+    const normalX = -(after.z - before.z) / norm;
+    const normalZ = (after.x - before.x) / norm;
+    const ground = groundAcross(landscape, p, normalX, normalZ, roadHalfWidth(route));
+    const fade = Math.min(1, Math.min(i, count - i) * usable / count / 4);
     return {
-      x: point.x,
-      z: point.z,
-      elevation: landscapeHeightAt(landscape, point.x, point.z) + 1.15 + ramp,
+      x: p.x, z: p.z, normalX, normalZ, groundElevation: landscapeHeightAt(landscape, p.x, p.z),
+      elevation: ground + ROAD_SURFACE_OFFSET, sidewalkOffset: SIDEWALK_RISE * fade,
     };
   });
+  // Reserve the banks as well as the water channel. Both carriageway and sidewalks cross together.
+  const { wetSamples: wet, crossings } = findRiverCrossings(samples,
+    rivers.map((r) => ({ ...r, width: r.width * 1.6 })), route.width, SIDEWALK_WIDTH + 0.7);
+  for (const crossing of crossings) {
+    const first = Math.max(0, crossing.startIndex - 1);
+    const last = Math.min(samples.length - 1, crossing.endIndex + 1);
+    const a = samples[first]!;
+    const b = samples[last]!;
+    for (let i = first; i <= last; i++) {
+      const row = samples[i]!;
+      const t = (i - first) / Math.max(1, last - first);
+      const bankLine = THREE.MathUtils.lerp(a.elevation, b.elevation, t);
+      // A gentle elevated deck never follows the submerged terrain down into the channel.
+      row.elevation = Math.max(row.elevation, bankLine,
+        landscapeWaterLevel(landscape) + 1.5);
+    }
+  }
+  const begin = junctions.get(pointKey(route.points[0]!))!;
+  const end = junctions.get(pointKey(route.points.at(-1)!))!;
+  begin.arms.push({ sample: samples[0]!, width: route.width });
+  end.arms.push({ sample: samples.at(-1)!, width: route.width });
+  begin.elevation = Math.max(begin.elevation, samples[0]!.elevation);
+  end.elevation = Math.max(end.elevation, samples.at(-1)!.elevation);
+  return { route, samples, wet, crossings };
+}
+
+/** Monotone height propagation enforces shared junction elevations and a maximum rise/run.
+ * Heights only increase, so every road remains above its sampled support terrain.
+ */
+function gradeProfiles(profiles: readonly RoadProfile[], junctions: Map<string, Junction>): void {
+  const grade = 0.10;
+  const propagate = (a: RoadSample, b: RoadSample): boolean => {
+    const height = a.elevation - grade * Math.hypot(a.x - b.x, a.z - b.z);
+    if (height <= b.elevation + 1e-6) return false;
+    b.elevation = height;
+    return true;
+  };
+  for (let pass = 0; pass <= junctions.size; pass++) {
+    let changed = false;
+    for (const { samples, route } of profiles) {
+      const a = junctions.get(pointKey(route.points[0]!))!;
+      const b = junctions.get(pointKey(route.points.at(-1)!))!;
+      samples[0]!.elevation = Math.max(samples[0]!.elevation, a.elevation);
+      samples.at(-1)!.elevation = Math.max(samples.at(-1)!.elevation, b.elevation);
+      for (let i = 1; i < samples.length; i++) changed = propagate(samples[i - 1]!, samples[i]!) || changed;
+      for (let i = samples.length - 2; i >= 0; i--) changed = propagate(samples[i + 1]!, samples[i]!) || changed;
+      if (samples[0]!.elevation > a.elevation + 1e-6) { a.elevation = samples[0]!.elevation; changed = true; }
+      if (samples.at(-1)!.elevation > b.elevation + 1e-6) { b.elevation = samples.at(-1)!.elevation; changed = true; }
+    }
+    if (!changed) break;
+  }
+  for (const { route, samples } of profiles) {
+    samples[0]!.elevation = junctions.get(pointKey(route.points[0]!))!.elevation;
+    samples.at(-1)!.elevation = junctions.get(pointKey(route.points.at(-1)!))!.elevation;
+  }
+}
+
+function hull(points: THREE.Vector3[]): THREE.Vector3[] {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.z - b.z);
+  const cross = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) =>
+    (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+  const half = (list: THREE.Vector3[]) => {
+    const result: THREE.Vector3[] = [];
+    for (const p of list) {
+      while (result.length >= 2 && cross(result.at(-2)!, result.at(-1)!, p) <= 1e-7) result.pop();
+      result.push(p);
+    }
+    return result;
+  };
+  return [...half(sorted).slice(0, -1), ...half(sorted.reverse()).slice(0, -1)];
+}
+
+function addJunction(root: WorldObject, junction: Junction, materials: RoadMaterials, index: number): void {
+  const makePatch = (extra: number, y: number, material: THREE.Material, suffix: string) => {
+    const corners: THREE.Vector3[] = [];
+    const radius = Math.max(...junction.arms.map((arm) => arm.width / 2)) + extra;
+    // Small central hull closes elbows and dead ends; arm mouths supply exact seam vertices.
+    for (let i = 0; i < 8; i++) {
+      const angle = i / 8 * Math.PI * 2;
+      corners.push(new THREE.Vector3(junction.point.x + Math.cos(angle) * radius, y, junction.point.z + Math.sin(angle) * radius));
+    }
+    for (const arm of junction.arms)
+      for (const side of [-1, 1]) {
+        const p = crossPoint(arm.sample, side * (arm.width / 2 + extra));
+        p.y = y;
+        corners.push(p);
+      }
+    const polygon = hull(corners);
+    const indices: number[] = [];
+    for (let i = 1; i + 1 < polygon.length; i++) indices.push(0, i + 1, i);
+    const mesh = makeMesh('city-junction:' + index + ':' + suffix, polygon.flatMap((p) => p.toArray()), indices, material);
+    root.add(mesh);
+    return mesh;
+  };
+  // Concrete underlay avoids curb lines and competing lane paint inside the intersection.
+  makePatch(SIDEWALK_WIDTH, junction.elevation - 0.018, materials.sidewalk, 'paving');
+  const asphalt = makePatch(0, junction.elevation, materials.asphalt, 'asphalt');
+  root.addAnchor({
+    id: `${root.metadata.id}:junction-${index}`, name: `Street junction ${index + 1}`,
+    type: AnchorKind.Trail, description: 'Paved intersection joining the actual street mouths.',
+    position: [0, 0, 0], shape: meshSurface(asphalt), visible: true, tags: ['city', 'road', 'junction'],
+  });
+}
+
+function addEmbankment(root: WorldObject, landscape: WorldObject, rows: readonly RoadSample[], width: number, materials: RoadMaterials, name: string) {
+  // Fill the visible outer shoulder down to the terrain rather than hovering above uneven ground.
+  for (const side of [-1, 1]) {
+    const positions: number[] = [];
+    const indices: number[] = [];
+    rows.forEach((sample, i) => {
+      const top = crossPoint(sample, side * (width / 2 + SIDEWALK_WIDTH), sample.sidewalkOffset);
+      const bottom = top.clone();
+      bottom.y = landscapeHeightAt(landscape, bottom.x, bottom.z) - 0.08;
+      positions.push(...top.toArray(), ...bottom.toArray());
+      if (i + 1 < rows.length) {
+        const a = i * 2;
+        if (side > 0) indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        else indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    });
+    root.add(makeMesh(name + ':shoulder:' + side, positions, indices, materials.concrete));
+  }
 }
 
 export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldObject>({
-  preview: {
-    mode: 'on-demand',
-    reason: 'This preview builds a multi-layer city with many meshes and generated sub-builders.',
-  },
-  id: 'city.roads',
-  name: 'Curved city road network',
-  description:
-    'Generates a connected hierarchy of curved boulevards, downtown streets, ring roads, roundabouts, elevated ramps, sidewalks, and river bridges.',
-  builderType: BuilderKind.City,
-  outputType: ObjectKind.CityRoads,
-  inputSchema: CityRoadNetworkInputSchema,
+  preview: { mode: 'on-demand', reason: 'Builds a connected network with bridges, sidewalks and intersections.' },
+  id: 'city.roads', name: 'Curved city road network',
+  description: 'Builds a connected street graph, shared intersections, sidewalks, lane markings and fitted river crossings.',
+  builderType: BuilderKind.City, outputType: ObjectKind.CityRoads, inputSchema: CityRoadNetworkInputSchema,
   build(rawInput, context) {
     const input = CityRoadNetworkInputSchema.parse(rawInput, 'city-roads.input');
+    const landscape = input.landscape;
     const plan: CityPlan = createCityPlan({
-      seed: input.seed,
-      footprint: input.footprint,
-      roadComplexity: input.roadComplexity,
-      buildingDensity: 0.75,
+      seed: input.seed, footprint: Math.min(input.footprint, Number(landscape.properties.width) * 0.94),
+      roadComplexity: input.roadComplexity, buildingDensity: 0.75, rivers: getTerrainData(landscape).rivers,
     });
     const roadNetwork = new WorldObject({
-      id: stableId(context, 'city-roads'),
-      objectType: ObjectKind.CityRoads,
-      displayName: 'City Road Network',
-      description: `${plan.roads.length} curved routes connect the downtown grid, radial boulevards, ring roads, and outer districts.`,
-      builderId: 'city.roads',
-      seed: input.seed,
-      propertySchema: CityRoadPropertiesSchema,
-      properties: {
-        displayName: 'City Road Network',
-        description: 'Multilane streets, sidewalks, roundabouts, interchanges, and river crossings.',
-        routeCount: plan.roads.length,
-        junctionCount: plan.junctions.length,
-        bridgeCount: 0,
-      },
+      id: stableId(context, 'city-roads'), objectType: ObjectKind.CityRoads, displayName: 'City Road Network',
+      description: 'Connected urban streets with paved intersections and fitted bridge decks.',
+      builderId: 'city.roads', seed: input.seed, propertySchema: CityRoadPropertiesSchema,
+      properties: { displayName: 'City Road Network', description: 'Connected streets and river crossings.',
+        routeCount: plan.roads.length, junctionCount: plan.junctions.length, bridgeCount: 0 },
     });
-    roadNetwork.userData.cityRoadPlan = plan;
-    const asphalt = new THREE.MeshStandardMaterial({ color: '#45494a', roughness: 0.95 });
-    const sidewalk = new THREE.MeshStandardMaterial({ color: '#b9b6ac', roughness: 0.9 });
-    const curb = new THREE.MeshStandardMaterial({ color: '#d0cec3', roughness: 0.92 });
-    const yellow = new THREE.MeshStandardMaterial({ color: '#e6c657', roughness: 0.76 });
-    const white = new THREE.MeshStandardMaterial({ color: '#e9e7dc', roughness: 0.76 });
+    const junctions = new Map<string, Junction>(plan.junctions.map((point) => {
+      let elevation = landscapeHeightAt(landscape, point.x, point.z) + ROAD_SURFACE_OFFSET;
+      for (let z = -JUNCTION_TRIM; z <= JUNCTION_TRIM; z += 3)
+        for (let x = -JUNCTION_TRIM; x <= JUNCTION_TRIM; x += 3)
+          elevation = Math.max(elevation, landscapeHeightAt(landscape, point.x + x, point.z + z) + ROAD_SURFACE_OFFSET);
+      return [pointKey(point), { point, arms: [], elevation }];
+    }));
+    const profiles = plan.roads.map((route) => buildProfile(landscape, route, junctions));
+    gradeProfiles(profiles, junctions);
+    const materials = roadMaterials();
     let bridgeCount = 0;
     let dashCount = 0;
-    let sidewalkCount = 0;
-    const registry = context.registry;
-    const riverData = getTerrainData(input.landscape).rivers;
-
-    for (const route of plan.roads) {
-      const samples = routeToSamples(input.landscape, route);
-      const { wetSamples: wet, crossings } = findRiverCrossings(samples, riverData, route.width);
-      const dryMaterial = route.roadClass === 'local' ? asphalt : asphalt;
-      let dryStart = -1;
-      const addDrySegment = (start: number, end: number): void => {
-        if (end - start < 1) return;
-        const segment = samples.slice(start, end + 1);
-        roadNetwork.add(
-          makeStrip(segment, route.width, dryMaterial, `city-road:${route.id}:${start}-${end}`),
-        );
-        const leftSide = segment.map((point, index) => {
-          const previous = segment[Math.max(0, index - 1)]!;
-          const next = segment[Math.min(segment.length - 1, index + 1)]!;
-          const dx = next.x - previous.x;
-          const dz = next.z - previous.z;
-          const length = Math.hypot(dx, dz) || 1;
-          const offset = route.width * 0.5 + 1.2;
-          return {
-            x: point.x - (dz / length) * offset,
-            z: point.z + (dx / length) * offset,
-            elevation: point.elevation + 0.18,
-          };
+    for (const profile of profiles) {
+      const { route, samples, crossings } = profile;
+      const prefix = 'city-road:' + route.id;
+      const lengths = polylineLengths(samples);
+      const addDry = (first: number, last: number) => {
+        if (last <= first) return;
+        const rows = samples.slice(first, last + 1);
+        const mesh = addRoadSurface(roadNetwork, rows, route.width, prefix + ':ground:' + first, materials);
+        addEmbankment(roadNetwork, landscape, rows, route.width, materials, prefix + ':ground:' + first);
+        dashCount += addLaneMarkings(roadNetwork, rows, route.width, route.laneCount, materials, prefix + ':ground:' + first, lengths[first]);
+        roadNetwork.addAnchor({
+          id: `${roadNetwork.metadata.id}:${route.id}:ground-${first}`, name: 'Street ' + route.id,
+          type: AnchorKind.Trail, description: 'Indexed dry carriageway and longitudinal centerline.',
+          position: [0, 0, 0], shape: meshSurface(mesh, rows.map((s) => [s.x, s.elevation, s.z] as const), route.width),
+          visible: true, tags: ['city', 'road', 'dry', 'placement-surface'],
         });
-        const rightSide = segment.map((point, index) => {
-          const previous = segment[Math.max(0, index - 1)]!;
-          const next = segment[Math.min(segment.length - 1, index + 1)]!;
-          const dx = next.x - previous.x;
-          const dz = next.z - previous.z;
-          const length = Math.hypot(dx, dz) || 1;
-          const offset = route.width * 0.5 + 1.2;
-          return {
-            x: point.x + (dz / length) * offset,
-            z: point.z - (dx / length) * offset,
-            elevation: point.elevation + 0.18,
-          };
-        });
-        roadNetwork.add(makeStrip(leftSide, 2.4, sidewalk, `city-sidewalk:${route.id}:left`));
-        roadNetwork.add(makeStrip(rightSide, 2.4, sidewalk, `city-sidewalk:${route.id}:right`));
-        roadNetwork.add(
-          makeStrip(
-            leftSide.map((point) => ({ ...point, elevation: point.elevation - 0.08 })),
-            0.28,
-            curb,
-            `city-curb:${route.id}:left`,
-          ),
-        );
-        roadNetwork.add(
-          makeStrip(
-            rightSide.map((point) => ({ ...point, elevation: point.elevation - 0.08 })),
-            0.28,
-            curb,
-            `city-curb:${route.id}:right`,
-          ),
-        );
-        dashCount += addLaneDashes(roadNetwork, segment, route, route.laneCount >= 4 ? yellow : white);
-        sidewalkCount += 2;
       };
-      wet.forEach((isWet, index) => {
-        if (!isWet && dryStart < 0) dryStart = index;
-        if (isWet && dryStart >= 0) {
-          addDrySegment(dryStart, index - 1);
-          dryStart = -1;
-        }
-      });
-      if (dryStart >= 0) addDrySegment(dryStart, samples.length - 1);
-
-      crossings.forEach(({ riverIndex, startIndex, endIndex }, crossingIndex) => {
-        if (!registry) throw new Error('City road crossings require a registered road bridge builder.');
-        const river = riverData[riverIndex]!;
-        const firstIndex = Math.max(0, startIndex - 1);
-        const lastIndex = Math.min(samples.length - 1, endIndex + 1);
-        const bridgeSamples = samples.slice(firstIndex, lastIndex + 1);
-        const bankStart = bridgeSamples[0]!;
-        const bankEnd = bridgeSamples.at(-1)!;
-        const waterHeight = landscapeWaterLevel(input.landscape);
-        const centerBase = (bankStart.elevation + bankEnd.elevation) / 2;
-        const arch = Math.max(2.2, waterHeight + 2.4 - centerBase);
-        const bridgePoints = bridgeSamples.map((point, index) => {
-          const t = index / Math.max(1, bridgeSamples.length - 1);
-          return {
-            x: point.x,
-            z: point.z,
-            elevation:
-              THREE.MathUtils.lerp(bankStart.elevation, bankEnd.elevation, t) + Math.sin(t * Math.PI) * arch,
-          };
-        });
-        const bridge = registry
-          .resolve({
-            id: input.bridgeBuilderId,
-            builderType: BuilderKind.City,
-            outputType: ObjectKind.Bridge,
-          })
-          .build(
-            {
-              seed: input.seed + route.id.length * 31 + riverIndex * 7 + crossingIndex,
-              points: bridgePoints,
-              width: route.width + 4.8,
-              laneCount: route.laneCount,
-            },
-            context.child(`road-bridge-${route.id}-${riverIndex}-${crossingIndex}`),
-          );
-        bridge.name = `city-road:bridge:${route.id}:${riverIndex}`;
+      let cursor = 0;
+      // One shared seam row per transition: ground and bridge have identical coordinates, heights and normals.
+      for (const [index, crossing] of crossings.entries()) {
+        const first = Math.max(cursor, crossing.startIndex - 1);
+        const last = Math.min(samples.length - 1, crossing.endIndex + 1);
+        if (last <= first) continue;
+        addDry(cursor, first);
+        if (!context.registry) throw new Error('City crossings require a road bridge builder.');
+        const builder = context.registry.resolve({ id: input.bridgeBuilderId, builderType: BuilderKind.City, outputType: ObjectKind.Bridge });
+        const bridge = builder.build({
+          seed: input.seed + bridgeCount + 1, points: samples.slice(first, last + 1),
+          width: route.width + SIDEWALK_WIDTH * 2, laneCount: route.laneCount, markingOffset: lengths[first],
+        }, context.child('bridge-' + route.id + '-' + index));
+        bridge.name = prefix + ':bridge:' + index;
         roadNetwork.add(bridge);
         bridgeCount++;
-        context.logger.info(
-          {
-            routeId: route.id,
-            riverIndex,
-            riverWidth: river.width,
-            routeWidth: route.width,
-            bridgeLength: bridge.properties.length,
-            sampleRange: [startIndex, endIndex],
-            waterElevation: Number(waterHeight.toFixed(2)),
-          },
-          'City road river crossing bridged',
-        );
-      });
-
-      if (route.roundabout) {
-        for (let index = 0; index < 4; index++) {
-          const point = plan.junctions[(index + route.id.length) % plan.junctions.length]!;
-          const centerY = landscapeHeightAt(input.landscape, point.x, point.z) + 1.25;
-          const island = new THREE.Mesh(
-            new THREE.CylinderGeometry(5.2, 5.5, 0.46, 24),
-            new THREE.MeshStandardMaterial({ color: '#738259', roughness: 0.94 }),
-          );
-          island.position.set(point.x, centerY, point.z);
-          island.name = `city-roundabout:island:${route.id}:${index}`;
-          island.receiveShadow = true;
-          roadNetwork.add(island);
-        }
+        cursor = last;
       }
+      addDry(cursor, samples.length - 1);
     }
-
-    plan.junctions.forEach((point, index) => {
-      roadNetwork.addAnchor({
-        id: `${roadNetwork.metadata.id}:junction:${index}`,
-        name: index === 0 ? 'Downtown interchange' : `Major junction ${index}`,
-        type: AnchorKind.Trail,
-        description:
-          'Connected street junction with a reserved clear zone for traffic control and safe turning.',
-        position: [point.x, landscapeHeightAt(input.landscape, point.x, point.z) + 1.2, point.z],
-        shape: { kind: 'box', size: [18, 3, 18] },
-        visible: false,
-        tags: ['city', 'road', 'junction', 'traffic-clearance'],
-      });
-    });
+    Array.from(junctions.values()).forEach((junction, index) => addJunction(roadNetwork, junction, materials, index));
+    roadNetwork.userData.cityRoadPlan = plan;
+    roadNetwork.userData.cityRoadProfiles = profiles;
     roadNetwork.setProperty('bridgeCount', bridgeCount);
-    context.logger.info(
-      {
-        routeCount: plan.roads.length,
-        junctionCount: plan.junctions.length,
-        riverBridgeCount: bridgeCount,
-        laneMarkCount: dashCount,
-        sidewalkSegments: sidewalkCount,
-        footprint: plan.footprint,
-      },
-      'City road hierarchy generated',
-    );
+    context.logger.info({ routeCount: plan.roads.length, junctionCount: plan.junctions.length, bridgeCount, dashCount }, 'Connected city road surfaces generated');
     return roadNetwork;
   },
 });

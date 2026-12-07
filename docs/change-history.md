@@ -622,8 +622,11 @@ Repair city generation: roads, bridges and buildings overlap badly in both city 
 ### Work completed
 
 - Replaced independently superimposed routes with a connected warped street graph and river-aware node selection. Reserved rotated frontage envelopes against every road, junction, river and neighboring lot.
+- Rendered trimmed street mouths and shared paved junctions. Added a shared road/bridge cross-section mesh contract, constrained grade propagation, full lane marking strips, shoulder fill, segmented bridge rails and solid fascia. River bridge runs share exact approach rows and supports use terrain elevations.
 - Detailed design and implementation sequence: [city layout rework](city-layout-rework.md).
 
 ### Files
 
 - [City plan](../src/builders/city/city-plan.ts), [geometry contracts](../src/builders/city/city-geometry.ts)
+
+- [Road network](../src/builders/city/roads/road-network.builder.ts), [road surface geometry](../src/builders/city/roads/road-surface.ts), [bridge builder](../src/builders/city/roads/bridge/bridge.builder.ts), [bridge schema](../src/builders/city/roads/bridge/bridge.schema.ts), [city composition](../src/builders/city/city.builder.ts)
