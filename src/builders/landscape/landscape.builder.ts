@@ -4,7 +4,7 @@ import { createBuildContext, stableId } from '../../core/builders/build-context'
 import { defineBuilder, type BuilderDefinition } from '../../core/builders/builder-registry';
 import { WorldObject, type ObjectMethodSchema } from '../../core/world/world-object';
 import { schema } from '../../core/schema/schema';
-import { AnchorKind } from '../../core/world/anchor';
+import { AnchorKind, meshSurface } from '../../core/world/anchor';
 import { LandscapeInputSchema, LandscapePropertiesSchema, type LandscapeInput } from './landscape.schema';
 import { TrailSettingsSchema } from '../trails/trail.schema';
 import { ForestSettingsSchema } from '../forest/forest.schema';
@@ -563,6 +563,17 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       water.name = `landscape:river:${index + 1}`;
       water.receiveShadow = true;
       world.add(water);
+      // Keep the water surface separate from the legacy vegetation-clearance corridor.
+      world.addAnchor({
+        id: `${world.metadata.id}:river-surface-${index + 1}`,
+        name: `River ${index + 1} water surface`,
+        type: AnchorKind.River,
+        description: 'Indexed water surface and navigable centerline. Outer mesh edges can be hidden by banks.',
+        position: [0, 0, 0],
+        shape: meshSurface(water, river.points.map(({ x, z }) => [x, waterLevel, z] as const), river.width * 0.75),
+        visible: true,
+        tags: ['water', 'river', 'placement-surface', 'navigable'],
+      });
       const waterElevations = positions.filter((_, componentIndex) => componentIndex % 3 === 1);
       context.logger.debug(
         {

@@ -2,6 +2,7 @@ import type { LandscapeComposerInput } from '../builders/landscape/landscape.bui
 import { defaultLandscapeInput } from '../builders/landscape/landscape.schema';
 import { defaultForestSettings } from '../builders/forest/forest.schema';
 import { defaultGrassSettings } from '../builders/grass/grass.schema';
+import { defaultBoatPlacementSettings } from '../builders/boats/placement/boat-placement.schema';
 import { defaultTrailSettings } from '../builders/trails/trail.schema';
 import { defaultHousePlacementSettings } from '../builders/house-placement/house-placement.schema';
 import { defaultCitySettings } from '../builders/city/city.schema';
@@ -42,6 +43,7 @@ export function createDefaultWorldInput(
       ...(profile === 'woodland-retreat'
         ? {
             trails: { builderId: 'trail.network', settings: defaultTrailSettings },
+            boats: { builderId: 'placement.river-boats', settings: defaultBoatPlacementSettings },
             houses: { builderId: 'placement.houses', settings: defaultHousePlacementSettings },
             forest: { builderId: 'forest.distribution', settings: defaultForestSettings },
             grass: { builderId: 'grass.biome-aware', settings: defaultGrassSettings },

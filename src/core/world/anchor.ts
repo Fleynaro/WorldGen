@@ -44,6 +44,9 @@ export type AnchorShape =
       readonly kind: 'surface';
       readonly vertices: readonly (readonly [number, number, number])[];
       readonly visibleMeshId?: string;
+      readonly indices?: readonly number[];
+      readonly centerline?: readonly (readonly [number, number, number])[];
+      readonly width?: number;
     };
 
 export type ObjectAnchor = {
@@ -110,6 +113,21 @@ const AnchorSurfaceShapeSchema = schema.object(
       'Vertices',
       'Ordered surface vertices in local coordinates.',
       schema.array(point3Schema, 'Surface vertex coordinates.'),
+    ),
+    indices: schema.optional(
+      'Triangle indices',
+      'Explicit triangle topology for curved, non-convex or non-planar surfaces.',
+      schema.array(schema.number({ description: 'Vertex index.', minimum: 0, step: 1 }), 'Triangle indices.'),
+    ),
+    centerline: schema.optional(
+      'Centerline',
+      'Ordered local positions following the longitudinal axis of a linear surface.',
+      schema.array(point3Schema, 'Centerline sample positions.'),
+    ),
+    width: schema.optional(
+      'Nominal width',
+      'Usable nominal width of a linear surface in world units.',
+      schema.number({ description: 'Surface width.', minimum: 0 }),
     ),
     visibleMeshId: schema.optional(
       'Visible mesh reference',
@@ -179,8 +197,12 @@ export function anchorMesh(anchor: ObjectAnchor, color: AnchorDebugColor): THREE
     mesh = new THREE.Mesh(new THREE.BoxGeometry(...anchor.shape.size), material);
   } else {
     const positions = anchor.shape.vertices.flatMap((point) => [...point]);
-    const indices: number[] = [];
-    for (let i = 1; i < anchor.shape.vertices.length - 1; i++) indices.push(0, i, i + 1);
+    // Indexed surfaces preserve the original mesh topology instead of fanning across meanders.
+    const indices = anchor.shape.kind === 'surface' && anchor.shape.indices
+      ? [...anchor.shape.indices]
+      : [];
+    if (indices.length === 0)
+      for (let i = 1; i < anchor.shape.vertices.length - 1; i++) indices.push(0, i, i + 1);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setIndex(indices);
@@ -223,4 +245,23 @@ export function anchorMesh(anchor: ObjectAnchor, color: AnchorDebugColor): THREE
   label.userData.isAnchorDebug = true;
   mesh.add(label);
   return mesh;
+}
+
+/** Snapshot a mesh surface in owner-local coordinates, retaining its explicit triangle topology. */
+export function meshSurface(
+  mesh: THREE.Mesh,
+  centerline?: readonly (readonly [number, number, number])[],
+  width?: number,
+): Extract<AnchorShape, { kind: 'surface' }> {
+  mesh.updateMatrix();
+  const position = mesh.geometry.getAttribute('position');
+  const vertices: [number, number, number][] = [];
+  const point = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrix);
+    vertices.push([point.x, point.y, point.z]);
+  }
+  const index = mesh.geometry.getIndex();
+  const indices = Array.from({ length: index?.count ?? position.count }, (_, i) => index?.getX(i) ?? i);
+  return { kind: 'surface', vertices, indices, visibleMeshId: mesh.name, centerline, width };
 }

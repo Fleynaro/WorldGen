@@ -594,10 +594,13 @@ Fit houses to sloping terrain, restore boats and water surface anchors, and gene
 ### Work completed
 
 - Sample the rotated house footprint and extend a level foundation into the slope. Keep the floor and doorway horizontal and close the wall-to-roof gap.
+- Restore boats in the woodland profile. Introduce indexed surface anchors with centerlines and nominal widths; use river surface anchors and submerged footprint checks for boat placement.
 
 ### Files
 
 - [House builder](../src/builders/house/house.builder.ts), [house schema](../src/builders/house/house.schema.ts), [house placement](../src/builders/house-placement/house-placement.builder.ts), [foundation sampling](../src/builders/house-placement/foundation.ts), [foundation tests](../tests/unit/foundation.test.ts)
+
+- [Anchor topology](../src/core/world/anchor.ts), [river surfaces](../src/builders/landscape/landscape.builder.ts), [boat placement](../src/builders/boats/placement/boat-placement.builder.ts), [default world](../src/world/default-world.ts)
 
 ### Verification
 
