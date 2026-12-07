@@ -431,6 +431,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
     const high = new THREE.Color(palette.high);
     const peak = new THREE.Color(palette.peak);
     const color = new THREE.Color();
+    const wetSoil = new THREE.Color('#8b8064');
     let minimumElevation = Number.POSITIVE_INFINITY;
     let maximumElevation = Number.NEGATIVE_INFINITY;
     for (let vertex = 0; vertex < positions.count; vertex++) {
@@ -447,7 +448,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       else color.copy(high).lerp(peak, smoothstep(input.snowLine * 0.65, input.snowLine * 1.15, height));
       // Blend wet soil and sand into the banks rather than leaving grass under the water.
       if (input.riverCount && height < waterLevel + 1.4) {
-        color.lerp(new THREE.Color('#8b8064'), 0.8 * (1 - smoothstep(waterLevel + 0.2, waterLevel + 1.4, height)));
+        color.lerp(wetSoil, 0.8 * (1 - smoothstep(waterLevel + 0.2, waterLevel + 1.4, height)));
       }
       const detail = Math.sin(x * 0.08 + z * 0.05) * 0.035;
       color.offsetHSL(0, 0, detail);
@@ -526,7 +527,10 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
         const px = (-dz / length) * river.width * 0.73;
         const pz = (dx / length) * river.width * 0.73;
         const y = waterLevel;
-        return [point.x + px, y, point.z + pz, point.x - px, y, point.z - pz];
+        return [
+          THREE.MathUtils.clamp(point.x + px, -width / 2, width / 2), y, point.z + pz,
+          THREE.MathUtils.clamp(point.x - px, -width / 2, width / 2), y, point.z - pz,
+        ];
       });
       const indices: number[] = [];
       for (let i = 0; i < river.points.length - 1; i++) {

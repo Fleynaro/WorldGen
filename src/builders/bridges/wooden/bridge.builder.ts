@@ -50,13 +50,16 @@ export const bridgeBuilder = defineBuilder<BridgeBuilderInput, WorldObject>({
     for (let index = 0; index < boardCount; index++) {
       const fromZ = -halfLength + index * boardStep;
       const toZ = fromZ + boardStep;
-      const z = (fromZ + toZ) / 2;
-      const y = (deckProfile(fromZ) + deckProfile(toZ)) / 2;
       const slope = (deckProfile(toZ) - deckProfile(fromZ)) / boardStep;
       const angle = Math.atan(slope);
       const gap = Math.min(input.boardSpacing, boardStep * 0.15);
+      // Leave gaps only between boards, not between the outer boards and the trail seams.
+      const start = fromZ + (index === 0 ? 0 : gap / 2);
+      const end = toZ - (index === boardCount - 1 ? 0 : gap / 2);
+      const z = (start + end) / 2;
+      const y = deckProfile(fromZ) + (z - fromZ) * slope;
       const plank = new THREE.Mesh(
-        new THREE.BoxGeometry(input.width, input.deckThickness, (boardStep - gap) / Math.cos(angle)),
+        new THREE.BoxGeometry(input.width, input.deckThickness, (end - start) / Math.cos(angle)),
         index % 5 === 0 ? darkWood : wood,
       );
       plank.rotation.x = -angle;

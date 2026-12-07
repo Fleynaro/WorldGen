@@ -578,8 +578,9 @@ Fix misaligned and uneven footbridges, elevated ribbon-like rivers, and flat rib
 - [Trail builder](../src/builders/trails/trail.builder.ts), [trail material](../src/builders/trails/trail-material.ts)
 - [Wooden bridge](../src/builders/bridges/wooden/bridge.builder.ts), [bridge schema](../src/builders/bridges/wooden/bridge.schema.ts)
 - [Boat placement](../src/builders/boats/placement/boat-placement.builder.ts), [city roads](../src/builders/city/roads/road-network.builder.ts)
-- [Change history](change-history.md)
+- [Regression tests](../tests/unit/landscape-crossings.test.ts), [change history](change-history.md)
 
 ### Verification
 
+- Added regression coverage for water/bed elevation, terrain triangle interpolation, bridge-to-trail seam alignment, and seeded texture generation. Tests have not been executed.
 - Source inspection only. The editing environment has GitHub API access but cannot resolve GitHub from the local shell and has no pnpm installation. Build, formatting, unit tests, and browser visual tests remain to be run; screenshots were not refreshed. Local GUI logs and logs/worldgen.log were not accessible.

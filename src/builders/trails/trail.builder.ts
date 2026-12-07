@@ -138,7 +138,10 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
         const startBank = sampled[startIndex]!;
         const endBank = sampled[endIndex]!;
         const length = Math.hypot(endBank.x - startBank.x, endBank.z - startBank.z);
-        if (length < 2) continue;
+        if (length < 2) {
+          context.logger.warn({ route, length }, 'Crossing is too short for the bridge contract');
+          continue;
+        }
         const dx = (endBank.x - startBank.x) / length;
         const dz = (endBank.z - startBank.z) / length;
         const width = Math.max(1.5, input.width);
@@ -232,7 +235,8 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
           const x = point.x - dz * offset;
           const z = point.z + dx * offset;
           const ground = landscapeHeightAt(landscape, x, z) + surfaceOffset;
-          const y = nearestSeam ? THREE.MathUtils.lerp(ground, nearestSeam.y, blend) : ground;
+          // Never blend an approach below the terrain on a rising bank.
+          const y = nearestSeam ? Math.max(ground, THREE.MathUtils.lerp(ground, nearestSeam.y, blend)) : ground;
           row.positions.push(x, y, z);
           row.uv.push(x / 3.5, z / 3.5);
           const shade = 0.88 + 0.12 * Math.cos(across * Math.PI * 0.5);
