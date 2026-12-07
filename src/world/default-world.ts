@@ -2,6 +2,7 @@ import type { LandscapeComposerInput } from '../builders/landscape/landscape.bui
 import { defaultLandscapeInput } from '../builders/landscape/landscape.schema';
 import { defaultForestSettings } from '../builders/forest/forest.schema';
 import { defaultGrassSettings } from '../builders/grass/grass.schema';
+import { defaultCartPlacementSettings } from '../builders/carts/placement/cart-placement.schema';
 import { defaultBoatPlacementSettings } from '../builders/boats/placement/boat-placement.schema';
 import { defaultTrailSettings } from '../builders/trails/trail.schema';
 import { defaultHousePlacementSettings } from '../builders/house-placement/house-placement.schema';
@@ -44,6 +45,7 @@ export function createDefaultWorldInput(
         ? {
             trails: { builderId: 'trail.network', settings: defaultTrailSettings },
             boats: { builderId: 'placement.river-boats', settings: defaultBoatPlacementSettings },
+            carts: { builderId: 'placement.trail-carts', settings: defaultCartPlacementSettings },
             houses: { builderId: 'placement.houses', settings: defaultHousePlacementSettings },
             forest: { builderId: 'forest.distribution', settings: defaultForestSettings },
             grass: { builderId: 'grass.biome-aware', settings: defaultGrassSettings },

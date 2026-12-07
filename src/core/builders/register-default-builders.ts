@@ -28,6 +28,8 @@ import { businesscenterBuilder } from '../../builders/city/buildings/commercial/
 import { theaterBuilder } from '../../builders/city/buildings/civic/theater/theater.builder';
 import { civiccenterBuilder } from '../../builders/city/buildings/civic/civic-center/civic-center.builder';
 import { warehouseBuilder } from '../../builders/city/buildings/industrial/warehouse/warehouse.builder';
+import { horseCartBuilder } from '../../builders/carts/horse-drawn/cart.builder';
+import { cartPlacementBuilder } from '../../builders/carts/placement/cart-placement.builder';
 import { bridgeBuilder } from '../../builders/bridges/wooden/bridge.builder';
 
 export function createDefaultBuilderRegistry(): BuilderRegistry {
@@ -36,6 +38,8 @@ export function createDefaultBuilderRegistry(): BuilderRegistry {
   registry.register(landscapeComposerBuilder);
   registry.register(trailBuilder);
   registry.register(bridgeBuilder);
+  registry.register(horseCartBuilder);
+  registry.register(cartPlacementBuilder);
   registry.register(cityBuilder);
   registry.register(cityRoadNetworkBuilder);
   registry.register(cityRoadBridgeBuilder);

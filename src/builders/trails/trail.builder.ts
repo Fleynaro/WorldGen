@@ -3,7 +3,7 @@ import { BuilderKind, ObjectKind } from '../../core/schema/common';
 import { createBuildContext, stableId } from '../../core/builders/build-context';
 import { defineBuilder } from '../../core/builders/builder-registry';
 import { WorldObject } from '../../core/world/world-object';
-import { AnchorKind } from '../../core/world/anchor';
+import { AnchorKind, meshSurface } from '../../core/world/anchor';
 import { schema } from '../../core/schema/schema';
 import { landscapeHeightAt, getTerrainData, landscapeWaterLevel } from '../landscape/landscape.builder';
 import { createTrailTexture } from './trail-material';
@@ -280,6 +280,21 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
         mesh.name = `trail:route:${route + 1}:dry:${startIndex}-${endIndex}`;
         mesh.receiveShadow = true;
         paths.add(mesh);
+        // Use actual indexed dry geometry and its center row, excluding bridges and wet gaps.
+        const centerline = rows.slice(startIndex, endIndex + 1).map((row) => {
+          const i = (columns / 2) * 3;
+          return [row.positions[i]!, row.positions[i + 1]!, row.positions[i + 2]!] as const;
+        });
+        paths.addAnchor({
+          id: `${paths.metadata.id}:surface-${route + 1}-${startIndex}`,
+          name: `Trail ${route + 1} dry surface ${startIndex}`,
+          type: AnchorKind.Trail,
+          description: 'Indexed dry trail surface with a longitudinal centerline for placement.',
+          position: [0, 0, 0],
+          shape: meshSurface(mesh, centerline, input.width * 0.84),
+          visible: true,
+          tags: ['trail', 'dry', 'walkable', 'placement-surface'],
+        });
       };
       crossingSamples.forEach((isOverRiver, index) => {
         if (!isOverRiver && dryStart < 0) dryStart = index;

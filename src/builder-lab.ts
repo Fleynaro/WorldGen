@@ -5,6 +5,8 @@ import { createBuildContext } from './core/builders/build-context';
 import type { BuilderDefinition } from './core/builders/builder-registry';
 import { createDefaultBuilderRegistry } from './core/builders/register-default-builders';
 import { WorldObject } from './core/world/world-object';
+import { defaultCartInput } from './builders/carts/horse-drawn/cart.schema';
+import { defaultCartPlacementSettings } from './builders/carts/placement/cart-placement.schema';
 import { defaultBoatPlacementSettings } from './builders/boats/placement/boat-placement.schema';
 import { defaultRowboatInput } from './builders/boats/rowboat/rowboat.schema';
 import { defaultCloudsInput } from './builders/clouds/clouds.builder';
@@ -34,7 +36,7 @@ import { defaultCityStreetscapeInput } from './builders/city/streetscape/streets
 import { defaultBridgeInput } from './builders/bridges/wooden/bridge.schema';
 import { rootLogger } from './core/logging/logger';
 
-type PreviewFixtureName = 'landscape' | 'house' | 'roads';
+type PreviewFixtureName = 'landscape' | 'house' | 'roads' | 'trails';
 type PreviewFixtures = Partial<Record<PreviewFixtureName, WorldObject>>;
 type PreviewCase = { readonly input: Record<string, unknown>; readonly fixtures: PreviewFixtures };
 
@@ -253,6 +255,19 @@ function makePreviewCase(builderId: string): PreviewCase {
       return { input: { ...defaultSkyInput, seed }, fixtures: {} };
     case 'environment.clouds':
       return { input: { ...defaultCloudsInput, seed, cloudCount: 3 }, fixtures: {} };
+    case 'cart.horse-drawn':
+      return { input: { ...defaultCartInput, seed }, fixtures: {} };
+    case 'placement.trail-carts': {
+      const landscape = createBaseLandscape(seed);
+      const trails = registry.require('trail.network').build(
+        { landscape, seed, ...defaultTrailSettings, trailCount: 3 },
+        createBuildContext(seed, 'builder-lab-fixture-trails', registry),
+      );
+      return {
+        input: { trails: { $fixture: 'trails' }, seed, ...defaultCartPlacementSettings, cartCount: 1 },
+        fixtures: { landscape, trails },
+      };
+    }
     case 'boat.rowboat':
       return { input: { ...defaultRowboatInput, seed }, fixtures: {} };
     case 'bridge.wooden':
@@ -351,6 +366,7 @@ function fixturesToTokens(input: unknown, fixtures: PreviewFixtures): unknown {
   if (input === fixtures.landscape) return { $fixture: 'landscape' };
   if (input === fixtures.house) return { $fixture: 'house' };
   if (input === fixtures.roads) return { $fixture: 'roads' };
+  if (input === fixtures.trails) return { $fixture: 'trails' };
   if (Array.isArray(input)) return input.map((item) => fixturesToTokens(item, fixtures));
   if (typeof input !== 'object' || input === null) return input;
   return Object.fromEntries(
