@@ -612,3 +612,18 @@ Fit houses to sloping terrain, restore boats and water surface anchors, and gene
 ### Verification details
 
 - Added unit tests for rotated foundations, default composition, indexed anchor copy, waterline alignment, dry path placement and narrow-path rejection. Local build, formatting and browser verification are unavailable in the API-only editing environment (GitHub DNS lookup fails and pnpm is not installed). Tests have not been executed; screenshots were not refreshed. Local application logs are not available.
+
+## 2026-12-07 — Coherent city generation
+
+### Request
+
+Repair city generation: roads, bridges and buildings overlap badly in both city profiles. Preserve the original layered city goal, varied architecture and roads, sidewalks, markings and street furniture; use English comments, tests and visual verification.
+
+### Work completed
+
+- Replaced independently superimposed routes with a connected warped street graph and river-aware node selection. Reserved rotated frontage envelopes against every road, junction, river and neighboring lot.
+- Detailed design and implementation sequence: [city layout rework](city-layout-rework.md).
+
+### Files
+
+- [City plan](../src/builders/city/city-plan.ts), [geometry contracts](../src/builders/city/city-geometry.ts)

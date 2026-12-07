@@ -1,3 +1,5 @@
+import { footprintHitsPoint, footprintHitsPolyline, footprintsOverlap, JUNCTION_CLEARANCE, pointKey, polylineLengths, roadHalfWidth, samplePolyline } from './city-geometry';
+
 export type CityPoint = { readonly x: number; readonly z: number; readonly elevationOffset?: number };
 export type CityRoadClass = 'highway' | 'boulevard' | 'avenue' | 'local';
 export type CityDistrict = 'downtown' | 'commercial' | 'mixed-use' | 'residential' | 'industrial';
@@ -28,6 +30,9 @@ export type CityLot = {
   readonly depth: number;
   readonly district: CityDistrict;
   readonly distanceToDowntown: number;
+  /** Reserved dimensions include facade projections and a small foundation margin. */
+  readonly envelopeWidth: number;
+  readonly envelopeDepth: number;
 };
 
 export type CityPlanOptions = {
@@ -35,6 +40,7 @@ export type CityPlanOptions = {
   readonly footprint: number;
   readonly roadComplexity: number;
   readonly buildingDensity: number;
+  readonly rivers?: readonly RiverCorridor[];
 };
 
 function makeRandom(seed: number): () => number {
@@ -48,137 +54,102 @@ function makeRandom(seed: number): () => number {
   };
 }
 
-function curvedLine(start: CityPoint, end: CityPoint, bend: number, samples = 20): CityPoint[] {
-  const dx = end.x - start.x;
-  const dz = end.z - start.z;
-  const length = Math.hypot(dx, dz) || 1;
-  const normalX = -dz / length;
-  const normalZ = dx / length;
-  return Array.from({ length: samples + 1 }, (_, index) => {
-    const t = index / samples;
-    const curve = Math.sin(Math.PI * t) * bend;
-    return { x: start.x + dx * t + normalX * curve, z: start.z + dz * t + normalZ * curve };
-  });
-}
 
+export type RiverCorridor = { readonly points: readonly CityPoint[]; readonly width: number };
+
+/** A single warped grid gives every street a real junction and leaves usable blocks.
+ * Both axes use the same smooth transform, so neighboring edges cannot cross off-node.
+ */
 export function createCityPlan(options: CityPlanOptions): CityPlan {
   const random = makeRandom(options.seed ^ 0x5f3759df);
   const footprint = Math.max(160, options.footprint);
-  const outerRadius = footprint * 0.46;
+  const half = footprint * 0.42;
   const complexity = Math.round(Math.max(1, Math.min(5, options.roadComplexity)));
-  const angleOffset = random() * Math.PI * 2;
+  const cells = Math.max(3, Math.min(3 + complexity, Math.floor(half * 2 / 44)));
+  const spacing = half * 2 / cells;
+  const coordinates = () => Array.from({ length: cells + 1 }, (_, i) =>
+    -half + i * spacing + (i === 0 || i === cells ? 0 : (random() - 0.5) * spacing * 0.17),
+  );
+  const xs = coordinates();
+  const zs = coordinates();
+  const phase = random() * Math.PI * 2;
+  const phase2 = random() * Math.PI * 2;
+  const warp = (x: number, z: number): CityPoint => ({
+    x: x + spacing * 0.10 * Math.sin(z / spacing * 0.9 + phase),
+    z: z + spacing * 0.10 * Math.sin(x / spacing * 0.85 + phase2),
+  });
+  const rivers = options.rivers ?? [];
+  const nodes = zs.map((z) => xs.map((x) => warp(x, z)));
+  // A junction must sit outside the carved channel, including its paved corner area.
+  const available = nodes.map((row) => row.map((p) => rivers.every((r) =>
+    distanceToPolyline(p, r.points) > r.width * 0.8 + JUNCTION_CLEARANCE,
+  )));
   const roads: CityRoadRoute[] = [];
-  const junctions: CityPoint[] = [{ x: 0, z: 0 }];
-
-  const radialCount = 4 + complexity * 2;
-  for (let index = 0; index < radialCount; index++) {
-    const angle = angleOffset + (index / radialCount) * Math.PI * 2;
-    const direction = { x: Math.cos(angle), z: Math.sin(angle) };
-    const startRadius = footprint * 0.045;
-    const endRadius = outerRadius;
-    const start = { x: direction.x * startRadius, z: direction.z * startRadius };
-    const end = { x: direction.x * endRadius, z: direction.z * endRadius };
-    const roadClass: CityRoadClass = index % 3 === 0 ? 'boulevard' : 'avenue';
-    const elevated = index % 4 === 0;
-    roads.push({
-      id: `radial-${index}`,
-      roadClass,
-      width: roadClass === 'boulevard' ? 17 : 11,
-      laneCount: roadClass === 'boulevard' ? 6 : 4,
-      points: curvedLine(start, end, (random() - 0.5) * footprint * 0.1, 32),
-      ...(elevated ? { elevated: true } : {}),
+  const mid = Math.round(cells / 2);
+  function addEdge(axis: 'east-west' | 'north-south', line: number, first: number, last: number): void {
+    const horizontal = axis === 'east-west';
+    const a = horizontal ? { x: xs[first]!, z: zs[line]! } : { x: xs[line]!, z: zs[first]! };
+    const b = horizontal ? { x: xs[last]!, z: zs[line]! } : { x: xs[line]!, z: zs[last]! };
+    const roadClass: CityRoadClass = line === mid ? 'boulevard'
+      : line === 0 || line === cells || (complexity >= 4 && line % 3 === 0) ? 'avenue' : 'local';
+    const width = roadClass === 'boulevard' ? 16 : roadClass === 'avenue' ? 11.6 : 6.6;
+    const count = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2));
+    const points = Array.from({ length: count + 1 }, (_, i) => {
+      if (i === 0) return horizontal ? nodes[line]![first]! : nodes[first]![line]!;
+      if (i === count) return horizontal ? nodes[line]![last]! : nodes[last]![line]!;
+      return warp(a.x + (b.x - a.x) * i / count, a.z + (b.z - a.z) * i / count);
     });
-    junctions.push({ x: direction.x * footprint * 0.2, z: direction.z * footprint * 0.2 });
-    junctions.push({ x: direction.x * footprint * 0.35, z: direction.z * footprint * 0.35 });
+    // Do not build an edge running lengthwise through a river valley. North/south
+    // connectors can cross removed junction rows because the rivers run broadly east/west.
+    if (horizontal && rivers.some((r) => points.some((p) =>
+      distanceToPolyline(p, r.points) < r.width * 0.8 + width / 2 + 3,
+    ))) return;
+    roads.push({ id: `${axis}-${line}-${first}-${last}`, roadClass, width,
+      laneCount: roadClass === 'boulevard' ? 4 : roadClass === 'avenue' ? 4 : 2, points });
   }
-
-  for (const fraction of [0.18, 0.34, 0.46]) {
-    const radius = footprint * fraction;
-    const points = Array.from({ length: 49 }, (_, index) => {
-      const angle = angleOffset + (index / 48) * Math.PI * 2;
-      return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius };
-    });
-    roads.push({
-      id: `ring-${fraction.toFixed(2)}`,
-      roadClass: fraction > 0.4 ? 'boulevard' : 'avenue',
-      width: fraction > 0.4 ? 15 : 10,
-      laneCount: fraction > 0.4 ? 6 : 4,
-      points,
-      roundabout: fraction === 0.18,
-    });
+  for (let row = 0; row <= cells; row++) {
+    for (let col = 1; col <= cells; col++)
+      if (available[row]![col - 1] && available[row]![col]) addEdge('east-west', row, col - 1, col);
   }
-
-  const gridHalfSize = footprint * 0.19;
-  const gridCount = 2 + complexity;
-  const gridSpacing = (gridHalfSize * 2) / (gridCount * 2 + 1);
-  for (let row = -gridCount; row <= gridCount; row++) {
-    const offset = row * gridSpacing;
-    const wobble = (random() - 0.5) * gridSpacing * 0.28;
-    roads.push({
-      id: `downtown-east-west-${row + gridCount}`,
-      roadClass: Math.abs(row) <= 1 ? 'avenue' : 'local',
-      width: Math.abs(row) <= 1 ? 9 : 6.5,
-      laneCount: Math.abs(row) <= 1 ? 4 : 2,
-      points: Array.from({ length: 19 }, (_, index) => {
-        const t = index / 18;
-        return {
-          x: -gridHalfSize + t * gridHalfSize * 2,
-          z: offset + Math.sin(t * Math.PI * 2) * wobble,
-        };
-      }),
-    });
-    roads.push({
-      id: `downtown-north-south-${row + gridCount}`,
-      roadClass: Math.abs(row) <= 1 ? 'avenue' : 'local',
-      width: Math.abs(row) <= 1 ? 9 : 6.5,
-      laneCount: Math.abs(row) <= 1 ? 4 : 2,
-      points: Array.from({ length: 19 }, (_, index) => {
-        const t = index / 18;
-        return {
-          x: offset + Math.sin(t * Math.PI * 2) * wobble,
-          z: -gridHalfSize + t * gridHalfSize * 2,
-        };
-      }),
-    });
+  for (let col = 0; col <= cells; col++) {
+    let previous = -1;
+    for (let row = 0; row <= cells; row++) {
+      if (!available[row]![col]) continue;
+      if (previous >= 0) addEdge('north-south', col, previous, row);
+      previous = row;
+    }
   }
-
-  const rampCount = 2 + Math.floor(complexity / 2);
-  for (let index = 0; index < rampCount; index++) {
-    const angle = angleOffset + (index / rampCount) * Math.PI * 2 + Math.PI / radialCount;
-    const radial = { x: Math.cos(angle), z: Math.sin(angle) };
-    const normal = { x: -radial.z, z: radial.x };
-    const start = { x: radial.x * footprint * 0.13, z: radial.z * footprint * 0.13 };
-    const end = { x: radial.x * footprint * 0.38, z: radial.z * footprint * 0.38 };
-    const rampPoints = curvedLine(start, end, footprint * 0.035, 24).map((point, pointIndex, points) => {
-      const t = pointIndex / (points.length - 1);
-      const arch = Math.sin(Math.PI * t) * 6;
-      return {
-        x: point.x + normal.x * Math.sin(Math.PI * t) * footprint * 0.035,
-        z: point.z + normal.z * Math.sin(Math.PI * t) * footprint * 0.035,
-        elevationOffset: arch,
-      };
-    });
-    roads.push({
-      id: `elevated-ramp-${index}`,
-      roadClass: 'highway',
-      width: 14,
-      laneCount: 4,
-      points: rampPoints,
-      elevated: true,
-    });
+  // Select the largest connected component rather than rendering isolated street fragments.
+  const adjacency = new Map<string, Set<string>>();
+  for (const route of roads) {
+    const a = pointKey(route.points[0]!);
+    const b = pointKey(route.points.at(-1)!);
+    if (!adjacency.has(a)) adjacency.set(a, new Set());
+    if (!adjacency.has(b)) adjacency.set(b, new Set());
+    adjacency.get(a)!.add(b);
+    adjacency.get(b)!.add(a);
   }
-
-  for (const direction of [0, 1, 2, 3]) {
-    const angle = angleOffset + direction * Math.PI * 0.5;
-    junctions.push({ x: Math.cos(angle) * footprint * 0.18, z: Math.sin(angle) * footprint * 0.18 });
+  const seen = new Set<string>();
+  let largest = new Set<string>();
+  for (const key of adjacency.keys()) {
+    if (seen.has(key)) continue;
+    const component = new Set([key]);
+    const queue = [key];
+    seen.add(key);
+    for (let i = 0; i < queue.length; i++) {
+      for (const next of adjacency.get(queue[i]!) ?? []) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        component.add(next);
+        queue.push(next);
+      }
+    }
+    if (component.size > largest.size) largest = component;
   }
-
   return {
-    seed: options.seed,
-    footprint,
-    downtownRadius: footprint * 0.18,
-    roads,
-    junctions,
+    seed: options.seed, footprint, downtownRadius: footprint * 0.18,
+    roads: roads.filter((route) => largest.has(pointKey(route.points[0]!))),
+    junctions: nodes.flat().filter((p) => largest.has(pointKey(p))),
   };
 }
 
@@ -199,45 +170,43 @@ export function distanceToPolyline(point: CityPoint, points: readonly CityPoint[
   return minimum;
 }
 
+
 export type RiverCrossing = {
   readonly riverIndex: number;
   readonly startIndex: number;
   readonly endIndex: number;
 };
 
+/** Merge wet runs across all rivers; even a single wet sample requires a crossing. */
 export function findRiverCrossings(
   routePoints: readonly CityPoint[],
-  rivers: readonly { readonly points: readonly CityPoint[]; readonly width: number }[],
+  rivers: readonly RiverCorridor[],
   roadWidth: number,
   clearance = 2.2,
 ): { readonly wetSamples: readonly boolean[]; readonly crossings: readonly RiverCrossing[] } {
-  const wetSamples = new Array<boolean>(routePoints.length).fill(false);
+  const owners = routePoints.map((p) => rivers.findIndex((r) =>
+    distanceToPolyline(p, r.points) < r.width * 0.5 + roadWidth * 0.5 + clearance,
+  ));
+  const wetSamples = owners.map((owner) => owner >= 0);
+  // A one-sample island between two spans has no room for a separate approach.
+  for (let i = 1; i + 1 < wetSamples.length; i++)
+    if (wetSamples[i - 1] && wetSamples[i + 1]) wetSamples[i] = true;
   const crossings: RiverCrossing[] = [];
-  rivers.forEach((river, riverIndex) => {
-    let crossingStart = -1;
-    for (let index = 0; index <= routePoints.length; index++) {
-      const point = routePoints[index];
-      const isWet =
-        point !== undefined &&
-        distanceToPolyline(point, river.points) < river.width * 0.5 + roadWidth * 0.5 + clearance;
-      if (isWet) {
-        wetSamples[index] = true;
-        if (crossingStart < 0) crossingStart = index;
-      } else if (crossingStart >= 0) {
-        if (index - crossingStart > 1)
-          crossings.push({ riverIndex, startIndex: crossingStart, endIndex: index - 1 });
-        crossingStart = -1;
-      }
-    }
-  });
+  for (let i = 0; i < wetSamples.length; i++) {
+    if (!wetSamples[i]) continue;
+    const startIndex = i;
+    const riverIndex = owners[i]!;
+    while (i + 1 < wetSamples.length && wetSamples[i + 1]) i++;
+    crossings.push({ riverIndex, startIndex, endIndex: i });
+  }
   return { wetSamples, crossings };
 }
 
 export function districtAtDistance(distance: number, downtownRadius: number): CityDistrict {
   if (distance <= downtownRadius) return 'downtown';
-  if (distance <= downtownRadius * 1.8) return 'commercial';
-  if (distance <= downtownRadius * 2.7) return 'mixed-use';
-  if (distance <= downtownRadius * 3.4) return 'residential';
+  if (distance <= downtownRadius * 1.55) return 'commercial';
+  if (distance <= downtownRadius * 2.1) return 'mixed-use';
+  if (distance <= downtownRadius * 2.65) return 'residential';
   return 'industrial';
 }
 
@@ -246,66 +215,46 @@ export function buildingHeightForDistance(distance: number, plan: CityPlan): num
   return 3 + Math.round(38 * falloff * falloff);
 }
 
+
+export function lotEnvelope(lot: CityLot) {
+  return { x: lot.x, z: lot.z, yaw: lot.yaw, width: lot.envelopeWidth, depth: lot.envelopeDepth };
+}
+
 export function allocateCityLots(
   plan: CityPlan,
-  options: {
-    readonly density: number;
-    readonly rivers: readonly { points: readonly CityPoint[]; width: number }[];
-  },
+  options: { readonly density: number; readonly rivers: readonly RiverCorridor[] },
 ): CityLot[] {
   const lots: CityLot[] = [];
   const density = Math.max(0.15, Math.min(1, options.density));
-  const spacing = 24 / density;
-  const maximum = Math.round(420 * density);
-  for (const route of plan.roads) {
-    if (route.roadClass === 'highway' || route.roadClass === 'boulevard') continue;
-    const cumulative = [0];
-    for (let index = 1; index < route.points.length; index++) {
-      const previous = route.points[index - 1]!;
-      const current = route.points[index]!;
-      cumulative.push(cumulative[index - 1]! + Math.hypot(current.x - previous.x, current.z - previous.z));
-    }
-    const routeLength = cumulative.at(-1) ?? 0;
-    for (
-      let distanceAlong = spacing * 0.55;
-      distanceAlong < routeLength - spacing * 0.45;
-      distanceAlong += spacing
-    ) {
-      const segment = Math.max(0, cumulative.findIndex((distance) => distance >= distanceAlong) - 1);
-      const from = route.points[segment]!;
-      const to = route.points[Math.min(segment + 1, route.points.length - 1)]!;
-      const segmentLength = cumulative[segment + 1]! - cumulative[segment]! || 1;
-      const t = (distanceAlong - cumulative[segment]!) / segmentLength;
-      const tangentX = (to.x - from.x) / segmentLength;
-      const tangentZ = (to.z - from.z) / segmentLength;
-      const center = { x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t };
+  const random = makeRandom(plan.seed ^ 0x73b819);
+  // Favor local and collector frontage; arterial lots use the same safety contract.
+  const ordered = [...plan.roads].sort((a, b) => a.width - b.width);
+  for (const route of ordered) {
+    if (route.roadClass === 'highway' || route.elevated) continue;
+    const lengths = polylineLengths(route.points);
+    const length = lengths.at(-1) ?? 0;
+    for (let along = 14; along < length - 12; along += 13 / Math.sqrt(density)) {
+      const center = samplePolyline(route.points, lengths, along);
       for (const side of [-1, 1]) {
-        const width = 10 + (Math.floor(distanceAlong / spacing) % 3) * 2.5;
-        const depth = 15 + (Math.floor((distanceAlong + plan.seed) / spacing) % 4) * 2;
-        const setback = route.width * 0.5 + 5 + depth * 0.5;
-        const x = center.x - tangentZ * side * setback;
-        const z = center.z + tangentX * side * setback;
+        const width = 9 + random() * 6;
+        const depth = 10 + random() * 6;
+        // Include podiums, balconies, entrance canopies, and foundation overhangs.
+        const envelopeWidth = width * 1.15 + 1.2;
+        const envelopeDepth = depth * 1.16 + 3.2;
+        const setback = roadHalfWidth(route) + 2.6 + envelopeDepth / 2;
+        const x = center.x - center.dz * side * setback;
+        const z = center.z + center.dx * side * setback;
         const radialDistance = Math.hypot(x, z);
-        if (radialDistance > plan.footprint * 0.46 - depth * 0.3) continue;
-        if (
-          options.rivers.some(
-            (river) => distanceToPolyline({ x, z }, river.points) < river.width * 0.5 + depth * 0.55,
-          )
-        )
-          continue;
-        if (lots.some((lot) => Math.hypot(lot.x - x, lot.z - z) < Math.max(lot.width, width) * 0.82))
-          continue;
-        const district = districtAtDistance(radialDistance, plan.downtownRadius);
-        lots.push({
-          x,
-          z,
-          yaw: Math.atan2(tangentX, tangentZ),
-          width,
-          depth,
-          district,
-          distanceToDowntown: radialDistance,
-        });
-        if (lots.length >= maximum) return lots;
+        if (Math.max(Math.abs(x), Math.abs(z)) + Math.max(envelopeWidth, envelopeDepth) / 2 > plan.footprint * 0.49) continue;
+        // Local +Z faces the street; local X is parallel to the frontage.
+        const yaw = Math.atan2(center.dz * side, -center.dx * side);
+        const rect = { x, z, yaw, width: envelopeWidth, depth: envelopeDepth };
+        if (plan.roads.some((r) => footprintHitsPolyline(rect, r.points, roadHalfWidth(r) + 1.1))) continue;
+        if (plan.junctions.some((p) => footprintHitsPoint(rect, p, JUNCTION_CLEARANCE))) continue;
+        if (options.rivers.some((r) => footprintHitsPolyline(rect, r.points, r.width * 1.0 + 2))) continue;
+        if (lots.some((lot) => footprintsOverlap(rect, lotEnvelope(lot), 2))) continue;
+        lots.push({ x, z, yaw, width, depth, envelopeWidth, envelopeDepth,
+          district: districtAtDistance(radialDistance, plan.downtownRadius), distanceToDowntown: radialDistance });
       }
     }
   }
