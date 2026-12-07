@@ -18,8 +18,9 @@
     "format:check": "prettier --check .",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck:visual": "tsc -p tsconfig.playwright.json --noEmit",
-    "test:visual": "pnpm typecheck:visual && playwright test --project=chromium",
-    "test:visual:headed": "pnpm typecheck:visual && playwright test --project=chromium --headed",
+    "test:visual": "pnpm typecheck:visual && node scripts/run-visual-tests.mjs",
+    "test:visual:rewrite": "pnpm typecheck:visual && node scripts/run-visual-tests.mjs --rewrite",
+    "test:visual:headed": "pnpm typecheck:visual && node scripts/run-visual-tests.mjs --headed",
     "test:visual:ui": "playwright test --ui"
   },
   "dependencies": {

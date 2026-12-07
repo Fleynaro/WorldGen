@@ -28,7 +28,11 @@ const compositionSchema = schema.object(
           builderId: schema.field(
             'Builder ID',
             'Registered implementation used to build trails.',
-            schema.string('A trail builder identifier.'),
+            schema.builderReference({
+              description: 'A trail builder identifier.',
+              builderType: BuilderKind.Trail,
+              outputType: ObjectKind.Trail,
+            }),
           ),
           settings: schema.field(
             'Builder settings',
@@ -48,7 +52,11 @@ const compositionSchema = schema.object(
           builderId: schema.field(
             'Placement builder ID',
             'Registered implementation used to distribute boats along rivers.',
-            schema.string('A boat-placement builder identifier.'),
+            schema.builderReference({
+              description: 'A boat-placement builder identifier.',
+              builderType: BuilderKind.Placement,
+              outputType: ObjectKind.BoatFleet,
+            }),
           ),
           settings: schema.field(
             'Builder settings',
@@ -68,7 +76,11 @@ const compositionSchema = schema.object(
           builderId: schema.field(
             'Builder ID',
             'Registered implementation used to choose house sites.',
-            schema.string('A house-placement builder identifier.'),
+            schema.builderReference({
+              description: 'A house-placement builder identifier.',
+              builderType: BuilderKind.Placement,
+              outputType: ObjectKind.House,
+            }),
           ),
           settings: schema.field(
             'Builder settings',
@@ -88,7 +100,11 @@ const compositionSchema = schema.object(
           builderId: schema.field(
             'Builder ID',
             'Registered implementation used to distribute trees.',
-            schema.string('A forest builder identifier.'),
+            schema.builderReference({
+              description: 'A forest builder identifier.',
+              builderType: BuilderKind.Vegetation,
+              outputType: ObjectKind.Forest,
+            }),
           ),
           settings: schema.field(
             'Builder settings',
@@ -108,7 +124,11 @@ const compositionSchema = schema.object(
           builderId: schema.field(
             'Builder ID',
             'Registered implementation used to distribute grass.',
-            schema.string('A grass builder identifier.'),
+            schema.builderReference({
+              description: 'A grass builder identifier.',
+              builderType: BuilderKind.Vegetation,
+              outputType: ObjectKind.Grass,
+            }),
           ),
           settings: schema.field(
             'Builder settings',

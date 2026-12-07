@@ -200,7 +200,8 @@ function matchesSchema(
         (valueSchema.maximum === undefined || query.equals <= valueSchema.maximum)
       );
     }
-    if (valueSchema.kind === 'string') return typeof query.equals === 'string';
+    if (valueSchema.kind === 'string' || valueSchema.kind === 'builder-reference')
+      return typeof query.equals === 'string';
     if (valueSchema.kind === 'boolean') return typeof query.equals === 'boolean';
     return false;
   }

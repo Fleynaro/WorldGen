@@ -13,6 +13,7 @@ import { landscapeHeightAt } from './builders/landscape/landscape.builder';
 import type { LandscapeComposerInput } from './builders/landscape/landscape.builder';
 import { rootLogger } from './core/logging/logger';
 import { setupLogViewer } from './ui/log-viewer';
+import { setupModelGallery } from './ui/model-gallery';
 import { defaultSkyInput, skyBuilder } from './builders/sky/sky.builder';
 import { defaultCloudsInput, cloudsBuilder } from './builders/clouds/clouds.builder';
 import { defaultTreeInput, type TreeBuilderInput } from './builders/trees/conifer/tree.schema';
@@ -358,7 +359,7 @@ trailCountInput.addEventListener('input', () => syncRangeOutput(trailCountInput,
 document.addEventListener('keydown', (event) => {
   const target = event.target;
   const isTextInput = target instanceof HTMLInputElement || target instanceof HTMLSelectElement;
-  if (isTextInput) return;
+  if (isTextInput || (target instanceof HTMLElement && target.closest('dialog[open]'))) return;
   if (event.code === 'KeyF') {
     event.preventDefault();
     toggleFlight();
@@ -371,6 +372,7 @@ document.addEventListener('keydown', (event) => {
 
 flight.setOnChange(updateFlightState);
 setupLogViewer();
+setupModelGallery(registry);
 rootLogger.info({ configuredLevel: rootLogger.level }, 'WorldGen editor initialized');
 renderWorldOverview(inspectorElements, registry, 0);
 regenerate();
@@ -380,7 +382,7 @@ function animate(timestamp: number): void {
   frameTimer.update(timestamp);
   const delta = Math.min(frameTimer.getDelta(), 0.05);
   flight.update(delta, (x, z) => (activeWorld ? landscapeHeightAt(activeWorld, x, z) : undefined));
-  editor.render(delta);
+  if (!document.querySelector('dialog[open]')) editor.render(delta);
 }
 requestAnimationFrame(animate);
 

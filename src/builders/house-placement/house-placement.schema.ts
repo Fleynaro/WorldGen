@@ -1,4 +1,5 @@
 import { schema } from '../../core/schema/schema';
+import { BuilderKind, ObjectKind } from '../../core/schema/common';
 import { WorldObject } from '../../core/world/world-object';
 import { HouseBuilderInputSchema, defaultHouseInput } from '../house/house.schema';
 
@@ -27,7 +28,11 @@ export const HousePlacementConfigurationSchema = schema.object(
     houseBuilderId: schema.field(
       'House builder',
       'Registered builder identifier used to create each house.',
-      schema.string('A registered house builder identifier.'),
+      schema.builderReference({
+        description: 'A registered house builder identifier.',
+        builderType: BuilderKind.Structure,
+        outputType: ObjectKind.House,
+      }),
     ),
     house: schema.field(
       'House settings',

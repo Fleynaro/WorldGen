@@ -371,3 +371,103 @@ This log follows the chronological order of the user prompts in the project conv
 - `pnpm test:visual` passed both Playwright tests, including preview generation for all 17 registered builders.
 - Visually reviewed regenerated house and conifer screenshots.
 - `pnpm build`, `pnpm format`, and `pnpm format:check` are run after this history update.
+
+## 17. Add a Polished Model Library to the Editor
+
+### User prompt
+
+> Add a button beside the Logs button for a polished and flexible 3D model browser, with categories, search, and model cards. On hover, rotate each model around the Z axis so the cursor traversing the full card width produces a full turn. Clicking a card should open a detailed preview with schema-driven sliders, dropdowns, and other controls that rebuild the model immediately. Allow normal orbit and zoom in the detailed view, and provide a range of lighting such as day and night.
+
+### Work completed
+
+- Added a responsive Model Library dialog with live 3D previews, search, builder-category filtering, and sorting.
+- Added cursor-driven full-turn Z rotation on cards, orbit and zoom controls in the detailed view, schema-rendered inputs, and day, studio, night, and wireframe lighting modes.
+- Added Playwright coverage for registration discovery, preview generation, live parameter changes, lighting controls, and builder-reference selections.
+
+### Files
+
+- [index.html](../index.html), [src/main.ts](../src/main.ts), [src/style.css](../src/style.css), [src/ui/model-gallery.ts](../src/ui/model-gallery.ts), [tests/model-gallery.spec.ts](../tests/model-gallery.spec.ts)
+- [README.md](../README.md), [AGENTS.md](../AGENTS.md), [docs/change-history.md](change-history.md)
+
+## 18. Discover Builders and Their Schemas Dynamically
+
+### User prompt
+
+> It would be better to dynamically find all registered builders and dynamically obtain their schemas; the UI should not import builder-specific entries.
+
+### Work completed
+
+- Removed builder-specific schema and default-input imports from the Model Library. It now enumerates `BuilderRegistry.list()` and reads each registered builder's schema to create cards, parameter controls, and deterministic sample inputs.
+- Added schema-derived preview fixture creation for inputs that require existing generated objects.
+
+### Files
+
+- [src/ui/model-gallery.ts](../src/ui/model-gallery.ts), [src/core/builders/builder-registry.ts](../src/core/builders/builder-registry.ts), [tests/model-gallery.spec.ts](../tests/model-gallery.spec.ts)
+- [docs/change-history.md](change-history.md)
+
+## 19. Keep New Registered Builders Out of UI Wiring
+
+### User prompt
+
+> When a new builder is added to the project and registered, it must appear without a separate UI edit; the UI should take it from the registry. If the architecture does not support this cleanly, refactor it.
+
+### Work completed
+
+- Added the `schema.builderReference` DSL type with builder-category and output-kind constraints. Compatible choices in nested builder fields now come from the live registry, rather than field-name heuristics.
+- Migrated landscape composition, house placement, boat placement, and interior layout reference fields to the new schema type.
+- Documented that builders should declare cross-builder inputs through this schema API; the Model Library remains registry-driven.
+
+### Files
+
+- [src/core/schema/schema.ts](../src/core/schema/schema.ts), [src/core/builders/builder-registry.ts](../src/core/builders/builder-registry.ts), [src/ui/model-gallery.ts](../src/ui/model-gallery.ts)
+- [src/builders/landscape/landscape.builder.ts](../src/builders/landscape/landscape.builder.ts), [src/builders/house-placement/house-placement.schema.ts](../src/builders/house-placement/house-placement.schema.ts), [src/builders/boats/placement/boat-placement.schema.ts](../src/builders/boats/placement/boat-placement.schema.ts), [src/builders/interior-layout/interior-layout.schema.ts](../src/builders/interior-layout/interior-layout.schema.ts)
+- [AGENTS.md](../AGENTS.md), [README.md](../README.md), [tests/model-gallery.spec.ts](../tests/model-gallery.spec.ts), [docs/change-history.md](change-history.md)
+
+## 20. Set the Goal and Complete the Model Library
+
+### User prompt
+
+> Set the goal and do all the work.
+
+### Work completed
+
+- Tracked the registry-driven model-library feature as the active goal and completed the implementation, documentation, and verification.
+- Confirmed that all 17 currently registered builders create previews from their schemas without a per-builder Model Library UI entry.
+
+### Files
+
+- [src/ui/model-gallery.ts](../src/ui/model-gallery.ts), [src/core/schema/schema.ts](../src/core/schema/schema.ts), [src/core/builders/builder-registry.ts](../src/core/builders/builder-registry.ts)
+- [index.html](../index.html), [src/main.ts](../src/main.ts), [src/style.css](../src/style.css), [tests/model-gallery.spec.ts](../tests/model-gallery.spec.ts)
+- [Terrain screenshot](../src/builders/landscape/screenshots/landscape-terrain.png), [World composer screenshot](../src/builders/landscape/screenshots/world-landscape-composer.png), [Trail screenshot](../src/builders/trails/screenshots/trail-network.png), [Tree screenshot](../src/builders/trees/conifer/screenshots/tree-conifer-procedural.png), [Forest screenshot](../src/builders/forest/screenshots/forest-distribution.png), [Grass screenshot](../src/builders/grass/screenshots/grass-biome-aware.png)
+- [House screenshot](../src/builders/house/screenshots/house-cabin.png), [House placement screenshot](../src/builders/house-placement/screenshots/placement-houses.png), [Interior layout screenshot](../src/builders/interior-layout/screenshots/interior-layout-default.png), [Table screenshot](../src/builders/table/screenshots/table-wooden.png), [Boat screenshot](../src/builders/boats/rowboat/screenshots/boat-rowboat.png), [Boat placement screenshot](../src/builders/boats/placement/screenshots/placement-river-boats.png)
+- [Sky screenshot](../src/builders/sky/screenshots/environment-sky.png), [Cloud screenshot](../src/builders/clouds/screenshots/environment-clouds.png), [Chair screenshot](../src/builders/furniture/chair/screenshots/furniture-chair.png), [Bed screenshot](../src/builders/furniture/bed/screenshots/furniture-bed.png), [Cabinet screenshot](../src/builders/furniture/cabinet/screenshots/furniture-cabinet.png)
+- [AGENTS.md](../AGENTS.md), [README.md](../README.md), [docs/change-history.md](change-history.md)
+
+### Verification
+
+- `pnpm test:visual` passed all builder-gallery and builder-lab Playwright checks; every registered builder generated a preview and the Model Library controls rebuilt and filtered models successfully.
+- `pnpm build`, `pnpm format`, and `pnpm format:check` passed.
+
+## 21. Make Visual Runs Non-Rewriting and Improve Model Browsing
+
+### User prompt
+
+> Make `pnpm test:visual` stop generating object screenshots on every run. Add an explicit rewrite mode and do not invoke it casually. Remove the `.png` screenshots from the diff. In the model browser, make it clear how to return from a selected model to the cards. Fix the card rotation so objects turn around the vertical axis instead of tipping in a strange way.
+
+### Work completed
+
+- Changed the default visual test command to check all registered builders without writing screenshots. Added the explicit `pnpm test:visual:rewrite` command for intentional PNG refreshes; it was not used during this change.
+- Restored the 17 generated builder screenshots to their repository versions, removing the PNG modifications from the diff while keeping the screenshot assets in their builder folders.
+- Changed card hover rotation to Three.js's vertical Y axis and made the detailed-view **Back to Models** button more prominent.
+- Updated the test guide and README to distinguish ordinary visual checks from deliberate screenshot rewrites.
+
+### Files
+
+- [package.json](../package.json), [scripts/run-visual-tests.mjs](../scripts/run-visual-tests.mjs), [tests/builder-visual.spec.ts](../tests/builder-visual.spec.ts), [tests/model-gallery.spec.ts](../tests/model-gallery.spec.ts)
+- [src/ui/model-gallery.ts](../src/ui/model-gallery.ts), [index.html](../index.html), [src/style.css](../src/style.css)
+- [AGENTS.md](../AGENTS.md), [README.md](../README.md), [docs/change-history.md](change-history.md)
+
+### Verification
+
+- `pnpm test:visual` is run in non-rewrite mode; PNG files remain unchanged.
+- `pnpm build`, `pnpm format`, and `pnpm format:check` are run after these edits.

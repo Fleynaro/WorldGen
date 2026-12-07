@@ -1,4 +1,5 @@
 import { schema } from '../../core/schema/schema';
+import { BuilderKind, ObjectKind } from '../../core/schema/common';
 import { WorldObject } from '../../core/world/world-object';
 import { TableBuilderInputSchema, defaultTableInput } from '../table/table.schema';
 import { ChairBuilderInputSchema, defaultChairInput } from '../furniture/chair/chair.schema';
@@ -10,7 +11,11 @@ export const InteriorLayoutSettingsSchema = schema.object(
     builderId: schema.field(
       'Layout builder',
       'Registered builder identifier used to furnish each house.',
-      schema.string('A registered furniture-layout builder identifier.'),
+      schema.builderReference({
+        description: 'A registered furniture-layout builder identifier.',
+        builderType: BuilderKind.Placement,
+        outputType: ObjectKind.FurnitureLayout,
+      }),
     ),
     tableCount: schema.field(
       'Table count',
@@ -20,7 +25,11 @@ export const InteriorLayoutSettingsSchema = schema.object(
     tableBuilderId: schema.field(
       'Table builder',
       'Registered builder used for each table object.',
-      schema.string('A registered table builder identifier.'),
+      schema.builderReference({
+        description: 'A registered table builder identifier.',
+        builderType: BuilderKind.Decoration,
+        outputType: ObjectKind.Table,
+      }),
     ),
     table: schema.field('Table settings', 'Nested table-builder configuration.', TableBuilderInputSchema),
     chairCount: schema.field(
@@ -31,7 +40,11 @@ export const InteriorLayoutSettingsSchema = schema.object(
     chairBuilderId: schema.field(
       'Chair builder',
       'Registered builder used for each chair.',
-      schema.string('A registered chair builder identifier.'),
+      schema.builderReference({
+        description: 'A registered chair builder identifier.',
+        builderType: BuilderKind.Decoration,
+        outputType: ObjectKind.Chair,
+      }),
     ),
     chair: schema.field('Chair settings', 'Nested chair-builder configuration.', ChairBuilderInputSchema),
     bedCount: schema.field(
@@ -42,7 +55,11 @@ export const InteriorLayoutSettingsSchema = schema.object(
     bedBuilderId: schema.field(
       'Bed builder',
       'Registered builder used for each bed.',
-      schema.string('A registered bed builder identifier.'),
+      schema.builderReference({
+        description: 'A registered bed builder identifier.',
+        builderType: BuilderKind.Decoration,
+        outputType: ObjectKind.Bed,
+      }),
     ),
     bed: schema.field('Bed settings', 'Nested bed-builder configuration.', BedBuilderInputSchema),
     cabinetCount: schema.field(
@@ -53,7 +70,11 @@ export const InteriorLayoutSettingsSchema = schema.object(
     cabinetBuilderId: schema.field(
       'Cabinet builder',
       'Registered builder used for each cabinet.',
-      schema.string('A registered cabinet builder identifier.'),
+      schema.builderReference({
+        description: 'A registered cabinet builder identifier.',
+        builderType: BuilderKind.Decoration,
+        outputType: ObjectKind.Cabinet,
+      }),
     ),
     cabinet: schema.field(
       'Cabinet settings',

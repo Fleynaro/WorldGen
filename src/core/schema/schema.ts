@@ -1,3 +1,5 @@
+import type { BuilderKind, ObjectKind } from './common';
+
 export interface AnySchema {
   readonly kind: string;
   readonly description: string;
@@ -17,6 +19,10 @@ export interface NumberSchema extends PrimitiveSchema<number, 'number'> {
 }
 
 export type StringSchema = PrimitiveSchema<string, 'string'>;
+export interface BuilderReferenceSchema extends PrimitiveSchema<string, 'builder-reference'> {
+  readonly builderType?: BuilderKind;
+  readonly outputType?: ObjectKind;
+}
 export type BooleanSchema = PrimitiveSchema<boolean, 'boolean'>;
 export interface EnumSchema<V extends readonly string[]> extends PrimitiveSchema<V[number], 'enum'> {
   readonly values: V;
@@ -92,6 +98,19 @@ export const schema = {
       description,
       parse(value, path = 'value') {
         return typeof value === 'string' ? value : fail(path, 'must be a string.');
+      },
+    };
+  },
+  builderReference(options: {
+    description: string;
+    builderType?: BuilderKind;
+    outputType?: ObjectKind;
+  }): BuilderReferenceSchema {
+    return {
+      kind: 'builder-reference',
+      ...options,
+      parse(value, path = 'value') {
+        return typeof value === 'string' ? value : fail(path, 'must be a registered builder identifier.');
       },
     };
   },
@@ -228,6 +247,8 @@ export type FieldPresentation = {
   maximum?: number;
   step?: number;
   values?: readonly string[];
+  builderType?: string;
+  outputType?: string;
   nested?: readonly FieldPresentation[];
 };
 
@@ -247,6 +268,11 @@ export function describeFields(source: ObjectSchema<FieldMap>): FieldPresentatio
       if (numberSchema.step !== undefined) base.step = numberSchema.step;
     }
     if (field.schema.kind === 'enum') base.values = (field.schema as EnumSchema<readonly string[]>).values;
+    if (field.schema.kind === 'builder-reference') {
+      const reference = field.schema as BuilderReferenceSchema;
+      if (reference.builderType !== undefined) base.builderType = reference.builderType;
+      if (reference.outputType !== undefined) base.outputType = reference.outputType;
+    }
     if (field.schema.kind === 'object') base.nested = describeFields(field.schema as ObjectSchema<FieldMap>);
     if (field.schema.kind === 'array') {
       const arraySchema = field.schema as ArraySchema<AnySchema>;

@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
 
 test('every registered builder generates a visible four-angle preview', async ({ page }) => {
   const pageErrors: string[] = [];
+  await page.route(/https?:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, (route) => route.abort());
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.goto('/builder-lab.html');
   await expect(page.locator('#builderSelect option')).not.toHaveCount(0);
@@ -22,26 +21,30 @@ test('every registered builder generates a visible four-angle preview', async ({
         await expect(page.locator('#buildStatus')).not.toHaveAttribute('data-state', 'error');
         await expect(page.locator('#buildStats dd').nth(1)).not.toHaveText('0');
 
-        const screenshotDirectory = await page
-          .locator(`#builderSelect option[value="${builderId}"]`)
-          .getAttribute('data-screenshot-directory');
-        expect(screenshotDirectory, `${builderId} must map to its builder source folder`).toBeTruthy();
-        const imagePath = resolve(
-          process.cwd(),
-          screenshotDirectory ?? 'src/builders',
-          'screenshots',
-          `${builderId.replaceAll('.', '-')}.png`,
-        );
-        await mkdir(dirname(imagePath), { recursive: true });
-        await page.evaluate(
-          () =>
-            new Promise<void>((resolveFrame) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => resolveFrame())),
-            ),
-        );
-        await page
-          .locator('#captureCard')
-          .screenshot({ path: imagePath, animations: 'disabled', timeout: 30_000 });
+        if (process.env.WORLDGEN_REWRITE_SCREENSHOTS === '1') {
+          const screenshotDirectory = await page
+            .locator(`#builderSelect option[value="${builderId}"]`)
+            .getAttribute('data-screenshot-directory');
+          expect(screenshotDirectory, `${builderId} must map to its builder source folder`).toBeTruthy();
+          const { mkdir } = await import('node:fs/promises');
+          const { dirname, resolve } = await import('node:path');
+          const imagePath = resolve(
+            process.cwd(),
+            screenshotDirectory ?? 'src/builders',
+            'screenshots',
+            `${builderId.replaceAll('.', '-')}.png`,
+          );
+          await mkdir(dirname(imagePath), { recursive: true });
+          await page.evaluate(
+            () =>
+              new Promise<void>((resolveFrame) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolveFrame())),
+              ),
+          );
+          await page
+            .locator('#captureCard')
+            .screenshot({ path: imagePath, animations: 'disabled', timeout: 30_000 });
+        }
       } catch (error) {
         failures.push(`${builderId}: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -53,6 +56,7 @@ test('every registered builder generates a visible four-angle preview', async ({
 });
 
 test('builder parameters can be edited and rebuilt', async ({ page }) => {
+  await page.route(/https?:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, (route) => route.abort());
   await page.goto('/builder-lab.html');
   await expect(page.locator('#buildStatus')).toContainText('Built ', { timeout: 30_000 });
   await page.locator('#builderSelect').selectOption('tree.conifer.procedural');

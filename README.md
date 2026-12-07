@@ -17,11 +17,12 @@ The local `.env` file sets `VITE_LOG_LEVEL=debug` by default. Supported levels a
 
 ## Visual builder checks
 
-Install the Playwright browser once with `pnpm exec playwright install chromium`, then run `pnpm test:visual`. The suite opens [`builder-lab.html`](builder-lab.html), builds every registered builder with a representative parameter set, checks for renderable geometry, and captures four viewpoints in one image. PNG evidence is written to a `screenshots/` folder beside each builder source; the lower caption records the parameters used. To inspect a builder manually, run `pnpm dev` and open `/builder-lab.html`, then edit the JSON parameters and select **Build Preview**. Use `pnpm test:visual:headed` to watch automation or `pnpm test:visual:ui` to debug a test interactively.
+Install the Playwright browser once with `pnpm exec playwright install chromium`, then run `pnpm test:visual`. The suite opens [`builder-lab.html`](builder-lab.html), builds every registered builder with a representative parameter set, and checks for renderable geometry without rewriting PNGs. To intentionally refresh four-angle builder evidence with parameter captions, run `pnpm test:visual:rewrite` and review its PNG changes. To inspect a builder manually, run `pnpm dev` and open `/builder-lab.html`, then edit the JSON parameters and select **Build Preview**. Use `pnpm test:visual:headed` to watch a non-rewriting run or `pnpm test:visual:ui` to debug a test interactively.
 
 ## Editor controls
 
 - Change the seed, season, forest density, house count, or trail count, then select **Regenerate**.
+- Open **Model Library** to browse every registered builder, filter and search its output, and inspect or tune generated models with schema-driven controls and day, studio, night, or wireframe lighting.
 - Click a visible scene object to inspect its type, properties, anchors, builder schema, and methods.
 - Use the normalized door-opening slider to control a selected house in real time.
 - Select **Copy Object** to deep-copy the selected hierarchy and its metadata, anchors, and method behavior.
@@ -55,9 +56,9 @@ src/
 
 1. Create a folder under `src/builders/` and declare its input with the shared `schema` API. Give every field an English label and description; use nested object and array schemas for structured input.
 2. Derive the input type with `Infer<typeof YourInputSchema>`.
-3. Export a `defineBuilder` definition with a stable ID, builder category, output object kind, input schema, and typed `build` function.
+3. Export a `defineBuilder` definition with a stable ID, builder category, output object kind, input schema, and typed `build` function. The Model Library discovers registered definitions and derives its controls from the schema without per-builder UI wiring.
 4. Create a `WorldObject` with an object-property schema. Add documented anchors and method schemas for placement surfaces or interactions.
-5. Register the builder in `src/core/builders/register-default-builders.ts`. Resolve compatible builders through `BuildContext.registry` and `BuilderRegistry.find`/`resolve`.
+5. Register the builder in `src/core/builders/register-default-builders.ts`. Resolve compatible builders through `BuildContext.registry` and `BuilderRegistry.find`/`resolve`. Describe builder references in schemas with `schema.builderReference({ builderType, outputType, description })` so the UI can offer compatible registered builders dynamically.
 
 ## Schema query examples
 

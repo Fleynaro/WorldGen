@@ -1,4 +1,5 @@
 import { schema } from '../../../core/schema/schema';
+import { BuilderKind, ObjectKind } from '../../../core/schema/common';
 import { WorldObject } from '../../../core/world/world-object';
 import { RowboatBuilderInputSchema, defaultRowboatInput } from '../rowboat/rowboat.schema';
 
@@ -22,7 +23,11 @@ export const BoatPlacementSettingsSchema = schema.object(
     boatBuilderId: schema.field(
       'Boat builder',
       'Registered builder identifier used for each boat.',
-      schema.string('A registered boat builder identifier.'),
+      schema.builderReference({
+        description: 'A registered boat builder identifier.',
+        builderType: BuilderKind.Decoration,
+        outputType: ObjectKind.Boat,
+      }),
     ),
     boat: schema.field(
       'Boat settings',
