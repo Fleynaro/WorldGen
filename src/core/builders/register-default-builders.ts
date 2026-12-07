@@ -13,6 +13,7 @@ import { cloudsBuilder } from '../../builders/clouds/clouds.builder';
 import { rowboatBuilder } from '../../builders/boats/rowboat/rowboat.builder';
 import { boatPlacementBuilder } from '../../builders/boats/placement/boat-placement.builder';
 import { chairBuilder } from '../../builders/furniture/chair/chair.builder';
+import { vectorChairBuilder } from '../../builders/furniture/vector-chair/vector-chair.builder';
 import { bedBuilder } from '../../builders/furniture/bed/bed.builder';
 import { cabinetBuilder } from '../../builders/furniture/cabinet/cabinet.builder';
 import { cityBuilder } from '../../builders/city/city.builder';
@@ -71,6 +72,7 @@ export function createDefaultBuilderRegistry(): BuilderRegistry {
   registry.register(rowboatBuilder);
   registry.register(boatPlacementBuilder);
   registry.register(chairBuilder);
+  registry.register(vectorChairBuilder);
   registry.register(bedBuilder);
   registry.register(cabinetBuilder);
   registry.register(starfieldBuilder);

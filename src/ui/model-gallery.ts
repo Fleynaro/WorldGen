@@ -1,4 +1,5 @@
 ﻿import * as THREE from 'three';
+import { createPreviewStudio } from '../viewport/preview-studio';
 import { disposeRenderResources } from '../core/world/dispose-render-resources';
 import { presentationBounds } from '../core/world/presentation-bounds';
 import { WorldObject } from '../core/world/world-object';
@@ -49,6 +50,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
   renderer.autoClear = false;
 
   const scene = new THREE.Scene();
+  const previewStudio = createPreviewStudio(renderer, scene);
   const ambient = new THREE.AmbientLight('#ffffff', 0.7);
   const hemisphere = new THREE.HemisphereLight('#fff8ec', '#58654f', 2.2);
   const keyLight = new THREE.DirectionalLight('#fff0d6', 3.2);
@@ -92,6 +94,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
   );
 
   const setVisiblePreview = (root: THREE.Object3D | undefined): void => {
+    previewStudio.show(root);
     if (activePreviewRoot === root) return;
     if (activePreviewRoot) activePreviewRoot.visible = false;
     activePreviewRoot = root;
@@ -678,6 +681,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
     window.clearTimeout(previewTimer);
     previewObserver.disconnect();
     entries.forEach((entry) => disposeObject(entry.root));
+    previewStudio.dispose();
     renderer.dispose();
   });
 }

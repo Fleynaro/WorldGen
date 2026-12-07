@@ -730,3 +730,32 @@ Added unit tests for profile contracts, deterministic noise, station recesses an
 - [Anchor types](../src/core/world/anchor.ts)
 
 Source inspection only; local dependency installation and browser rendering are unavailable in this environment. Build, unit tests, formatting and screenshots have not yet been verified.
+
+## Normalized vector chair experiment
+
+### Request
+
+Add a second Three.js chair builder using normalized feature coordinates and a seed, maximizing useful shape and style variety across eras, universes and budgets. Include color shades and PBR materials. Commit to main.
+
+### Changes
+
+- Added an independent versioned chair feature schema and numeric vector conversion, four example profiles, six support and four back constructions, and seed-driven procedural physical materials.
+- Registered the builder and integrated the existing schema-driven Model Library and Builder Lab. Opt-in studio reflections preserve the other preview lighting.
+- Added unit coverage for vector validation, deterministic output, topology and finite geometry. No dependencies added.
+
+### Files
+
+- [src/core/builders/register-default-builders.ts](../src/core/builders/register-default-builders.ts)
+- [src/builder-lab.ts](../src/builder-lab.ts)
+- [src/ui/model-gallery.ts](../src/ui/model-gallery.ts)
+- [src/builders/furniture/vector-chair/vector-chair.builder.ts](../src/builders/furniture/vector-chair/vector-chair.builder.ts)
+- [src/builders/furniture/vector-chair/vector-chair.schema.ts](../src/builders/furniture/vector-chair/vector-chair.schema.ts)
+- [src/viewport/preview-studio.ts](../src/viewport/preview-studio.ts)
+- [tests/unit/vector-chair.test.ts](../tests/unit/vector-chair.test.ts)
+- [src/builders/furniture/vector-chair/README.md](../src/builders/furniture/vector-chair/README.md)
+- [src/builders/furniture/vector-chair/vector-chair.materials.ts](../src/builders/furniture/vector-chair/vector-chair.materials.ts)
+- [docs/change-history.md](../docs/change-history.md)
+
+### Verification
+
+Source inspection only. The execution environment cannot clone the repository or install dependencies and has no pnpm; build, unit tests, formatting, Chromium visual suite and screenshot capture are not verified. Run the project checks locally before treating the experiment as production-ready.

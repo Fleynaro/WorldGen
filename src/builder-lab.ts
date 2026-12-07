@@ -26,6 +26,8 @@ import { defaultTrailSettings } from './builders/trails/trail.schema';
 import { defaultTreeInput } from './builders/trees/conifer/tree.schema';
 import { defaultSkyInput } from './builders/sky/sky.builder';
 import { defaultChairInput } from './builders/furniture/chair/chair.schema';
+import { defaultVectorChairInput } from './builders/furniture/vector-chair/vector-chair.schema';
+import { createPreviewStudio } from './viewport/preview-studio';
 import { defaultBedInput } from './builders/furniture/bed/bed.schema';
 import { defaultCabinetInput } from './builders/furniture/cabinet/cabinet.schema';
 import { defaultCitySettings } from './builders/city/city.schema';
@@ -87,6 +89,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 
 const scene = new THREE.Scene();
+const previewStudio = createPreviewStudio(renderer, scene);
+window.addEventListener('beforeunload', () => previewStudio.dispose());
 scene.background = null;
 renderer.setClearColor('#ccd4c7', 1);
 scene.add(new THREE.AmbientLight('#ffffff', 0.9));
@@ -372,6 +376,8 @@ function makePreviewCase(builderId: string): PreviewCase {
       };
     case 'furniture.chair':
       return { input: { ...defaultChairInput, seed }, fixtures: {} };
+    case 'furniture.chair.vector':
+      return { input: { ...defaultVectorChairInput, seed }, fixtures: {} };
     case 'furniture.bed':
       return { input: { ...defaultBedInput, seed }, fixtures: {} };
     case 'furniture.cabinet':
@@ -408,6 +414,7 @@ function resolveFixtureTokens(input: unknown, fixtures: PreviewFixtures): unknow
 }
 
 function disposeVisibleRoot(): void {
+  previewStudio.show(undefined);
   if (!visibleRoot) return;
   scene.remove(visibleRoot);
   disposeRenderResources(visibleRoot);
@@ -610,6 +617,7 @@ function buildPreview(rawText = editor.value, previewCase = makePreviewCase(sele
     if (displayRoot.parent) displayRoot.removeFromParent();
     visibleRoot = displayRoot;
     scene.add(displayRoot);
+    previewStudio.show(displayRoot);
     zoom = 1;
     frameObject(displayRoot);
     const summary = describeObject(output);
