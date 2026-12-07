@@ -584,3 +584,21 @@ Fix misaligned and uneven footbridges, elevated ribbon-like rivers, and flat rib
 
 - Added regression coverage for water/bed elevation, terrain triangle interpolation, bridge-to-trail seam alignment, and seeded texture generation. Tests have not been executed.
 - Source inspection only. The editing environment has GitHub API access but cannot resolve GitHub from the local shell and has no pnpm installation. Build, formatting, unit tests, and browser visual tests remain to be run; screenshots were not refreshed. Local GUI logs and logs/worldgen.log were not accessible.
+
+## 2026-12-07 — Terrain-aware houses, river placement and trail carts
+
+### Request
+
+Fit houses to sloping terrain, restore boats and water surface anchors, and generate horse-drawn carts on trails.
+
+### Work completed
+
+- Sample the rotated house footprint and extend a level foundation into the slope. Keep the floor and doorway horizontal and close the wall-to-roof gap.
+
+### Files
+
+- [House builder](../src/builders/house/house.builder.ts), [house schema](../src/builders/house/house.schema.ts), [house placement](../src/builders/house-placement/house-placement.builder.ts), [foundation sampling](../src/builders/house-placement/foundation.ts), [foundation tests](../tests/unit/foundation.test.ts)
+
+### Verification
+
+- Added unit tests; local build, formatting and browser verification are unavailable in the API-only editing environment. Local application logs are not available.

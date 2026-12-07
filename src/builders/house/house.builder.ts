@@ -82,6 +82,7 @@ export const houseBuilder = defineBuilder<HouseBuilderInput, WorldObject>({
         description: 'Standalone timber house with a parameterized door and interior placement surface.',
         width: input.width,
         depth: input.depth,
+        foundationDepth: input.foundationDepth ?? 0.17,
         wallHeight: input.wallHeight,
         doorOpen: 0,
         windowCount: input.windowCount,
@@ -106,12 +107,21 @@ export const houseBuilder = defineBuilder<HouseBuilderInput, WorldObject>({
     });
     const width = input.width;
     const depth = input.depth;
-    const wallY = input.wallHeight / 2 + 0.2;
+    const wallY = input.wallHeight / 2 + 0.38;
     const halfW = width / 2;
     const halfD = depth / 2;
     const doorWidth = Math.min(input.doorWidth, width * 0.22);
     const doorHeight = Math.min(input.doorHeight, input.wallHeight * 0.86);
-    addBox(house, 'house:foundation', [width + 0.5, 0.38, depth + 0.5], [0, 0.02, 0], darkTrim);
+    // Extend only the foundation downward; keep the interior floor and doorway level.
+    const foundationDepth = input.foundationDepth ?? 0.17;
+    const foundationTop = 0.38;
+    addBox(
+      house,
+      'house:foundation',
+      [width + 0.5, foundationTop + foundationDepth, depth + 0.5],
+      [0, (foundationTop - foundationDepth) / 2, 0],
+      darkTrim,
+    );
     addBox(
       house,
       'house:floor',

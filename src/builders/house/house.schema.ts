@@ -22,6 +22,12 @@ export const HouseBuilderInputSchema = schema.object(
       'Exterior depth of the house shell.',
       schema.number({ description: 'House depth in world units.', minimum: 6, maximum: 22, step: 0.5 }),
     ),
+    foundationDepth: schema.optional(
+      'Foundation depth',
+      'Vertical extension below the house datum. Placement builders can increase it to reach sloping ground.',
+      schema.number({ description: 'Foundation depth below local zero.', minimum: 0.17, maximum: 100, step: 0.05 }),
+      0.17,
+    ),
     wallHeight: schema.field(
       'Wall height',
       'Height from floor to the roof eaves.',
@@ -98,6 +104,11 @@ export const HousePropertiesSchema = BaseObjectPropertiesSchema.extend(
   {
     width: schema.field('Width', 'Exterior house width.', schema.number({ description: 'House width.' })),
     depth: schema.field('Depth', 'Exterior house depth.', schema.number({ description: 'House depth.' })),
+    foundationDepth: schema.field(
+      'Foundation depth',
+      'Depth of the foundation below the house datum.',
+      schema.number({ description: 'Foundation depth in world units.' }),
+    ),
     wallHeight: schema.field(
       'Wall height',
       'Wall height below the roof eaves.',
@@ -127,6 +138,7 @@ export const defaultHouseInput: HouseBuilderInput = {
   seed: 1,
   width: 12,
   depth: 10,
+  foundationDepth: 0.17,
   wallHeight: 4,
   wallThickness: 0.3,
   roofRise: 3.2,

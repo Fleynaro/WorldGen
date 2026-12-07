@@ -6,6 +6,7 @@ import { AnchorKind } from '../../core/world/anchor';
 import { schema } from '../../core/schema/schema';
 import * as THREE from 'three';
 import { HousePlacementBuilderInputSchema, type HousePlacementBuilderInput } from './house-placement.schema';
+import { sampleFoundation } from './foundation';
 import { landscapeHeightAt, getTerrainData } from '../landscape/landscape.builder';
 
 const PlacementGroupPropertiesSchema = schema.object(
@@ -66,7 +67,7 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
     });
     const sites = [...data.clearings].sort((a, b) => b.radius - a.radius);
     const trailRoutes = landscape.userData.trailRoutes as { x: number; z: number }[][] | undefined;
-    const placements: { x: number; z: number; y: number; rotation: number }[] = [];
+    const placements: { x: number; z: number; y: number; rotation: number; foundationDepth: number }[] = [];
     const buildingWidth = Number(input.house.width);
     const buildingDepth = Number(input.house.depth);
     const footprintRadius = Math.hypot(buildingWidth, buildingDepth) * 0.5;
@@ -82,12 +83,13 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
         const radius = attempt === 0 ? 0 : maxOffset * ((attempt % 8) / 7);
         const x = site.x + Math.cos(angle) * radius;
         const z = site.z + Math.sin(angle) * radius;
-        const y = landscapeHeightAt(landscape, x, z);
-        const slope =
-          Math.hypot(
-            landscapeHeightAt(landscape, x + 1.5, z) - landscapeHeightAt(landscape, x - 1.5, z),
-            landscapeHeightAt(landscape, x, z + 1.5) - landscapeHeightAt(landscape, x, z - 1.5),
-          ) / 3;
+        const rotation = Math.atan2(-Math.sin(angle), Math.cos(angle));
+        // Evaluate the complete rotated foundation footprint, not just the center gradient.
+        const support = sampleFoundation(
+          (px, pz) => landscapeHeightAt(landscape, px, pz),
+          x, z, rotation, buildingWidth + 0.5, buildingDepth + 0.5,
+        );
+        const slope = support.slope;
         if (slope > input.maximumSlope) {
           rejectedCandidates.slope++;
           if (rejectedSamples.length < 24)
@@ -134,7 +136,10 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
             rejectedSamples.push({ x, z, reason: 'river clearance', limit: footprintRadius });
           continue;
         }
-        placements.push({ x, z, y, rotation: Math.atan2(-Math.sin(angle), Math.cos(angle)) });
+        placements.push({
+          x, z, rotation, y: support.datum,
+          foundationDepth: Math.max(input.house.foundationDepth ?? 0.17, support.depth),
+        });
       }
       if (placements.length >= input.houseCount) break;
     }
@@ -161,7 +166,7 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
       );
     placements.forEach((site, index) => {
       const house = builder.build(
-        { ...input.house, seed: input.seed + index + 1 },
+        { ...input.house, seed: input.seed + index + 1, foundationDepth: site.foundationDepth },
         context.child(`house-${index + 1}`),
       );
       house.position.set(site.x, site.y, site.z);
@@ -176,6 +181,7 @@ export const housePlacementBuilder = defineBuilder<HousePlacementBuilderInput, W
         type: AnchorKind.BuildingSite,
         description: 'Occupied building footprint and safety clearance around a generated house.',
         position: [site.x, site.y, site.z] as const,
+        rotation: [0, site.rotation, 0] as const,
         shape: { kind: 'box' as const, size: [width + 8, 3, depth + 8] as const },
         visible: false,
         tags: ['building-site', 'occupied', 'avoid-vegetation'],
