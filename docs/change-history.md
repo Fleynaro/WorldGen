@@ -471,3 +471,29 @@ This log follows the chronological order of the user prompts in the project conv
 
 - `pnpm test:visual` is run in non-rewrite mode; PNG files remain unchanged.
 - `pnpm build`, `pnpm format`, and `pnpm format:check` are run after these edits.
+
+## 22. Bridge Trail Crossings Over Rivers
+
+### User prompt
+
+> Add a bridge over the river where the trails cross it. The trail must not pass through the water. Change or add the required builders and related parts.
+
+### Work completed
+
+- Added a registered wooden footbridge builder with adjustable deck size, board finish, separate bank and center elevations, rails, and a walkable deck anchor.
+- Added bridge object type metadata and exposed the bridge builder through the runtime registry and Builder Lab.
+- Updated trail settings to select a compatible bridge builder dynamically. Trail routes now detect river-channel crossings, split their ground geometry at the water, and place a sloped wooden bridge over each detected crossing.
+- Added detailed diagnostics for detected river crossings, bridge dimensions, and elevations. Reviewed the recent world generation logs before implementation; they contained no builder errors and did not report river crossing handling.
+- Added a targeted screenshot rewrite option so the new bridge builder's four-angle visual reference can be created without rewriting screenshots for every other builder.
+
+### Files
+
+- [Bridge schema](../src/builders/bridges/wooden/bridge.schema.ts), [bridge builder](../src/builders/bridges/wooden/bridge.builder.ts)
+- [Bridge four-angle reference image](../src/builders/bridges/wooden/screenshots/bridge-wooden.png)
+- [Trail schema](../src/builders/trails/trail.schema.ts), [trail builder](../src/builders/trails/trail.builder.ts)
+- [Object kind schema](../src/core/schema/common.ts), [default builder registry](../src/core/builders/register-default-builders.ts), [Builder Lab](../src/builder-lab.ts)
+- [Visual test runner](../scripts/run-visual-tests.mjs), [visual builder test](../tests/builder-visual.spec.ts), [change history](change-history.md)
+
+### Verification
+
+- `pnpm build`, `pnpm test:visual`, `pnpm test:visual:rewrite --rewrite-builder=bridge.wooden`, `pnpm format`, and `pnpm format:check` pass. The targeted rewrite added only the new builder's four-angle reference image.

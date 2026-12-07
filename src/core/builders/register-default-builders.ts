@@ -15,12 +15,14 @@ import { boatPlacementBuilder } from '../../builders/boats/placement/boat-placem
 import { chairBuilder } from '../../builders/furniture/chair/chair.builder';
 import { bedBuilder } from '../../builders/furniture/bed/bed.builder';
 import { cabinetBuilder } from '../../builders/furniture/cabinet/cabinet.builder';
+import { bridgeBuilder } from '../../builders/bridges/wooden/bridge.builder';
 
 export function createDefaultBuilderRegistry(): BuilderRegistry {
   const registry = new BuilderRegistry();
   registry.register(landscapeBuilder);
   registry.register(landscapeComposerBuilder);
   registry.register(trailBuilder);
+  registry.register(bridgeBuilder);
   registry.register(treeBuilder);
   registry.register(forestBuilder);
   registry.register(grassBuilder);

@@ -21,7 +21,11 @@ test('every registered builder generates a visible four-angle preview', async ({
         await expect(page.locator('#buildStatus')).not.toHaveAttribute('data-state', 'error');
         await expect(page.locator('#buildStats dd').nth(1)).not.toHaveText('0');
 
-        if (process.env.WORLDGEN_REWRITE_SCREENSHOTS === '1') {
+        const rewriteBuilder = process.env.WORLDGEN_REWRITE_BUILDER;
+        if (
+          process.env.WORLDGEN_REWRITE_SCREENSHOTS === '1' &&
+          (!rewriteBuilder || rewriteBuilder === builderId)
+        ) {
           const screenshotDirectory = await page
             .locator(`#builderSelect option[value="${builderId}"]`)
             .getAttribute('data-screenshot-directory');

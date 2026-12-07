@@ -25,6 +25,7 @@ import { defaultSkyInput } from './builders/sky/sky.builder';
 import { defaultChairInput } from './builders/furniture/chair/chair.schema';
 import { defaultBedInput } from './builders/furniture/bed/bed.schema';
 import { defaultCabinetInput } from './builders/furniture/cabinet/cabinet.schema';
+import { defaultBridgeInput } from './builders/bridges/wooden/bridge.schema';
 import { rootLogger } from './core/logging/logger';
 
 type PreviewFixtureName = 'landscape' | 'house';
@@ -215,6 +216,8 @@ function makePreviewCase(builderId: string): PreviewCase {
       return { input: { ...defaultCloudsInput, seed, cloudCount: 3 }, fixtures: {} };
     case 'boat.rowboat':
       return { input: { ...defaultRowboatInput, seed }, fixtures: {} };
+    case 'bridge.wooden':
+      return { input: { ...defaultBridgeInput, seed }, fixtures: {} };
     case 'placement.river-boats':
       return {
         input: {

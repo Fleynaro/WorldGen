@@ -1,3 +1,4 @@
+import { BuilderKind, ObjectKind } from '../../core/schema/common';
 import { schema } from '../../core/schema/schema';
 import { WorldObject } from '../../core/world/world-object';
 
@@ -27,6 +28,15 @@ export const TrailSettingsSchema = schema.object(
       'Trail material',
       'Surface treatment used along the trail.',
       schema.enum(['packed-earth', 'stone', 'woodland'] as const, 'Surface treatment used along the trail.'),
+    ),
+    bridgeBuilderId: schema.field(
+      'Bridge builder',
+      'Registered bridge builder used when a generated trail crosses a river.',
+      schema.builderReference({
+        description: 'A builder that creates a bridge object.',
+        builderType: BuilderKind.Structure,
+        outputType: ObjectKind.Bridge,
+      }),
     ),
   },
   'Configuration for the trail builder. Trails are created before vegetation and building placement.',
@@ -58,4 +68,5 @@ export const defaultTrailSettings: TrailSettings = {
   width: 4.8,
   segments: 36,
   material: 'packed-earth',
+  bridgeBuilderId: 'bridge.wooden',
 };
