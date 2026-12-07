@@ -3,7 +3,7 @@ import { createBuildContext, stableId } from '../../../core/builders/build-conte
 import { defineBuilder } from '../../../core/builders/builder-registry';
 import { WorldObject } from '../../../core/world/world-object';
 import { AnchorKind } from '../../../core/world/anchor';
-import { getTerrainData, landscapeHeightAt } from '../../landscape/landscape.builder';
+import { getTerrainData, landscapeWaterLevel } from '../../landscape/landscape.builder';
 import { BoatPlacementBuilderInputSchema, type BoatPlacementBuilderInput } from './boat-placement.schema';
 import { schema } from '../../../core/schema/schema';
 
@@ -98,7 +98,7 @@ export const boatPlacementBuilder = defineBuilder<BoatPlacementBuilderInput, Wor
         { ...input.boat, seed: input.seed + placed.length + 1 },
         context.child(`boat-${placed.length + 1}`),
       );
-      const waterLevel = landscapeHeightAt(landscape, candidate.point.x, candidate.point.z) + 5.5;
+      const waterLevel = landscapeWaterLevel(landscape);
       boat.position.set(candidate.point.x, waterLevel - 0.3, candidate.point.z);
       boat.rotation.y = Math.atan2(next.x - previous.x, next.z - previous.z) + random.range(-0.08, 0.08);
       boat.name = `River Boat ${placed.length + 1}`;
@@ -125,7 +125,7 @@ export const boatPlacementBuilder = defineBuilder<BoatPlacementBuilderInput, Wor
         rejectedByMinimumSpacing: rejectedSpacing,
         minimumSpacing: input.minimumSpacing,
         boatBuilderId: input.boatBuilderId,
-        waterLevelOffset: 5.5,
+        waterLevel: landscapeWaterLevel(landscape),
         selectedSites: placed,
       },
       'River boat placement search completed',

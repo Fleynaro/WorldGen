@@ -46,7 +46,7 @@ export const LandscapeInputSchema = schema.object(
     ),
     riverCount: schema.field(
       'Rivers',
-      'Number of meandering river ribbons cut into the landscape.',
+      'Number of meandering water channels cut into the landscape.',
       schema.number({ description: 'Count of river paths.', minimum: 0, maximum: 4, step: 1 }),
     ),
     riverWidth: schema.field(

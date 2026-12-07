@@ -4,7 +4,7 @@ import { stableId } from '../../../core/builders/build-context';
 import { defineBuilder } from '../../../core/builders/builder-registry';
 import { AnchorKind } from '../../../core/world/anchor';
 import { WorldObject } from '../../../core/world/world-object';
-import { getTerrainData, landscapeHeightAt } from '../../landscape/landscape.builder';
+import { getTerrainData, landscapeHeightAt, landscapeWaterLevel } from '../../landscape/landscape.builder';
 import {
   createCityPlan,
   findRiverCrossings,
@@ -38,29 +38,6 @@ const CityRoadPropertiesSchema = BaseObjectPropertiesSchema.extend(
 );
 
 type RoadSample = CityPoint & { readonly elevation: number };
-
-function nearestRiverPoint(
-  x: number,
-  z: number,
-  river: { readonly x: number; readonly z: number }[],
-): { x: number; z: number; distance: number } {
-  let nearest = { x: 0, z: 0, distance: Number.POSITIVE_INFINITY };
-  for (let index = 0; index < river.length - 1; index++) {
-    const a = river[index]!;
-    const b = river[index + 1]!;
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const lengthSquared = dx * dx + dz * dz;
-    const t =
-      lengthSquared === 0
-        ? 0
-        : THREE.MathUtils.clamp(((x - a.x) * dx + (z - a.z) * dz) / lengthSquared, 0, 1);
-    const candidate = { x: a.x + dx * t, z: a.z + dz * t };
-    const distance = Math.hypot(x - candidate.x, z - candidate.z);
-    if (distance < nearest.distance) nearest = { ...candidate, distance };
-  }
-  return nearest;
-}
 
 function makeStrip(
   samples: readonly RoadSample[],
@@ -258,9 +235,7 @@ export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldO
         const bridgeSamples = samples.slice(firstIndex, lastIndex + 1);
         const bankStart = bridgeSamples[0]!;
         const bankEnd = bridgeSamples.at(-1)!;
-        const midpoint = bridgeSamples[Math.floor(bridgeSamples.length / 2)]!;
-        const nearest = nearestRiverPoint(midpoint.x, midpoint.z, [...river.points]);
-        const waterHeight = landscapeHeightAt(input.landscape, nearest.x, nearest.z) + 5.5;
+        const waterHeight = landscapeWaterLevel(input.landscape);
         const centerBase = (bankStart.elevation + bankEnd.elevation) / 2;
         const arch = Math.max(2.2, waterHeight + 2.4 - centerBase);
         const bridgePoints = bridgeSamples.map((point, index) => {

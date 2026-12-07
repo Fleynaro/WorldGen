@@ -5,7 +5,7 @@ import { defineBuilder } from '../../core/builders/builder-registry';
 import { WorldObject } from '../../core/world/world-object';
 import { AnchorKind } from '../../core/world/anchor';
 import { schema } from '../../core/schema/schema';
-import { landscapeHeightAt, getTerrainData } from '../landscape/landscape.builder';
+import { landscapeHeightAt, getTerrainData, landscapeWaterLevel } from '../landscape/landscape.builder';
 import { TrailBuilderInputSchema, type TrailBuilderInput } from './trail.schema';
 import { BaseObjectPropertiesSchema } from '../../core/schema/common';
 
@@ -178,15 +178,13 @@ export const trailBuilder = defineBuilder<TrailBuilderInput, WorldObject>({
           return total + Math.hypot(point.x - previous.x, point.z - previous.z);
         }, 0) / Math.max(1, sampled.length - 1);
       crossings.forEach(({ riverIndex, startIndex, endIndex }, crossingIndex) => {
-        const river = terrain.rivers[riverIndex]!;
         const first = sampled[startIndex]!;
         const last = sampled[endIndex]!;
         const startBank = sampled[Math.max(0, startIndex - 1)]!;
         const endBank = sampled[Math.min(sampled.length - 1, endIndex + 1)]!;
         const midpointIndex = Math.floor((startIndex + endIndex) / 2);
         const center = sampled[midpointIndex]!;
-        const nearest = nearestRiverPoint(center.x, center.z, river.points);
-        const waterElevation = landscapeHeightAt(landscape, nearest.x, nearest.z) + 5.5;
+        const waterElevation = landscapeWaterLevel(landscape);
         const bridgeLength = Math.max(
           input.width * 1.8,
           Math.hypot(last.x - first.x, last.z - first.z) + routeStep * 2.2,
