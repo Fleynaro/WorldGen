@@ -61,6 +61,10 @@ const facades = ['#b2aa98', '#9eaaa4', '#aa927c', '#77888c', '#c2b69d', '#82918d
 const accents = ['#43585f', '#74604b', '#687a66', '#84624f', '#c0a56d'] as const;
 
 export const cityBuildingPlacementBuilder = defineBuilder<CityBuildingsInput, WorldObject>({
+  preview: {
+    mode: 'on-demand',
+    reason: 'This preview builds a multi-layer city with many meshes and generated sub-builders.',
+  },
   id: 'city.buildings',
   name: 'Roadside city building placement',
   description:

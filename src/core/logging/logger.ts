@@ -62,8 +62,7 @@ function entryFromRecord(record: RawPinoRecord): LogEntry {
 }
 
 function publish(): void {
-  const snapshot = [...entries];
-  subscribers.forEach((subscriber) => subscriber(snapshot));
+  subscribers.forEach((subscriber) => subscriber(entries));
 }
 
 function acceptRecord(record: RawPinoRecord): void {

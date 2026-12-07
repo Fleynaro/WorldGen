@@ -39,6 +39,10 @@ function routeLength(route: CityRoadRoute): number {
 }
 
 export const cityStreetscapeBuilder = defineBuilder<CityStreetscapeInput, WorldObject>({
+  preview: {
+    mode: 'on-demand',
+    reason: 'This preview builds a multi-layer city with many meshes and generated sub-builders.',
+  },
   id: 'city.streetscape',
   name: 'City streetscape details',
   description:

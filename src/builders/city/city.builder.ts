@@ -35,6 +35,10 @@ const CityPropertiesSchema = BaseObjectPropertiesSchema.extend(
 );
 
 export const cityBuilder = defineBuilder<CityBuilderInput, WorldObject>({
+  preview: {
+    mode: 'on-demand',
+    reason: 'This preview builds a multi-layer city with many meshes and generated sub-builders.',
+  },
   id: 'city.metropolis',
   name: 'Layered city composition',
   description:

@@ -4,6 +4,7 @@ export type WorldRenderer = {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
+  setWorldRoot(root: THREE.Object3D | undefined): void;
   resize(): void;
   render(delta: number): void;
   dispose(): void;
@@ -17,7 +18,7 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
   camera.position.set(28, 88, 142);
   camera.lookAt(0, 0, 0);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -39,6 +40,8 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
   sunlight.shadow.bias = -0.00015;
   sunlight.shadow.normalBias = 0.025;
   scene.add(sunlight);
+  let skyParent: THREE.Object3D | undefined;
+  let driftingObjects: THREE.Object3D[] = [];
 
   const resize = () => {
     camera.aspect = innerWidth / innerHeight;
@@ -52,15 +55,22 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
     scene,
     camera,
     renderer,
+    setWorldRoot(root) {
+      skyParent = root?.getObjectByName('world:sky-dome')?.parent ?? undefined;
+      driftingObjects = [];
+      root?.traverse((object) => {
+        if (object.userData.drift !== undefined && !object.userData.isAnchorDebug)
+          driftingObjects.push(object);
+      });
+    },
     resize,
     render(delta) {
-      const sky = scene.getObjectByName('world:sky-dome')?.parent;
-      if (sky) sky.position.copy(camera.position);
-      scene.traverse((object) => {
-        if (object.userData.drift === undefined || !object.parent || object.userData.isAnchorDebug) return;
+      if (skyParent) skyParent.position.copy(camera.position);
+      for (const object of driftingObjects) {
+        if (!object.parent) continue;
         object.position.x += Number(object.userData.drift) * Math.min(delta, 0.05);
         if (object.position.x > 780) object.position.x = -780;
-      });
+      }
       renderer.render(scene, camera);
     },
     dispose() {

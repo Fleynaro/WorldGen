@@ -136,6 +136,10 @@ function routeToSamples(landscape: WorldObject, route: CityRoadRoute): RoadSampl
 }
 
 export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldObject>({
+  preview: {
+    mode: 'on-demand',
+    reason: 'This preview builds a multi-layer city with many meshes and generated sub-builders.',
+  },
   id: 'city.roads',
   name: 'Curved city road network',
   description:

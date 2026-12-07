@@ -12,6 +12,10 @@ export type BuilderDefinition<P extends object = object, O extends WorldObject =
   readonly builderType: BuilderKind;
   readonly outputType: ObjectKind;
   readonly inputSchema: ObjectSchema<FieldMap>;
+  readonly preview?: {
+    readonly mode: 'on-demand';
+    readonly reason: string;
+  };
   readonly build: (input: P, context: BuildContext) => O;
 };
 

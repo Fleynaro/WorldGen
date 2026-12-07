@@ -17,19 +17,29 @@ export function setupLogViewer(): void {
   const levelSelect = required<HTMLSelectElement>('#logsLevelFilter');
   const countLabel = required<HTMLElement>('#logsVisibleCount');
   const entriesContainer = required<HTMLElement>('#logsEntries');
+  const showMoreButton = required<HTMLButtonElement>('#showMoreLogsButton');
+  const pageSize = 100;
   let currentEntries: readonly LogEntry[] = [];
+  let visibleLimit = pageSize;
+  let renderTimer = 0;
+  let updateTimer = 0;
 
   const render = (): void => {
+    if (!dialog.open) return;
     const query = searchInput.value.trim().toLowerCase();
     const selectedLevel = levelSelect.value as 'all' | LogLevelName;
-    const visible = currentEntries
-      .filter((entry) => selectedLevel === 'all' || entry.level === selectedLevel)
-      .filter((entry) => query.length === 0 || JSON.stringify(entry).toLowerCase().includes(query))
-      .slice()
-      .reverse();
+    const visible: LogEntry[] = [];
+    for (let index = currentEntries.length - 1; index >= 0; index--) {
+      const entry = currentEntries[index]!;
+      if (selectedLevel !== 'all' && entry.level !== selectedLevel) continue;
+      if (query && !JSON.stringify(entry).toLowerCase().includes(query)) continue;
+      visible.push(entry);
+    }
 
     countLabel.textContent = `${visible.length} / ${currentEntries.length} ENTRIES`;
     entriesContainer.replaceChildren();
+    showMoreButton.hidden = visible.length <= visibleLimit;
+    showMoreButton.textContent = `SHOW ${Math.min(pageSize, visible.length - visibleLimit)} MORE LOGS`;
     if (visible.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'logs-empty';
@@ -38,13 +48,42 @@ export function setupLogViewer(): void {
       entriesContainer.append(empty);
       return;
     }
-    visible.forEach((entry) => entriesContainer.append(createLogRow(entry)));
+    visible.slice(0, visibleLimit).forEach((entry) => entriesContainer.append(createLogRow(entry)));
   };
 
-  openButton.addEventListener('click', () => dialog.showModal());
+  const scheduleRender = (): void => {
+    window.clearTimeout(renderTimer);
+    renderTimer = window.setTimeout(render, 120);
+  };
+
+  const scheduleLogUpdate = (): void => {
+    if (updateTimer !== 0) return;
+    updateTimer = window.setTimeout(() => {
+      updateTimer = 0;
+      countBadge.textContent = String(currentEntries.length);
+      countBadge.hidden = currentEntries.length === 0;
+      if (dialog.open) render();
+    }, 120);
+  };
+
+  openButton.addEventListener('click', () => {
+    visibleLimit = pageSize;
+    dialog.showModal();
+    render();
+  });
   closeButton.addEventListener('click', () => dialog.close());
-  searchInput.addEventListener('input', render);
-  levelSelect.addEventListener('change', render);
+  showMoreButton.addEventListener('click', () => {
+    visibleLimit += pageSize;
+    render();
+  });
+  searchInput.addEventListener('input', () => {
+    visibleLimit = pageSize;
+    scheduleRender();
+  });
+  levelSelect.addEventListener('change', () => {
+    visibleLimit = pageSize;
+    render();
+  });
   copyButton.addEventListener('click', async () => {
     const text = getLogEntries().map(formatLogEntry).join('\n');
     try {
@@ -58,10 +97,9 @@ export function setupLogViewer(): void {
 
   subscribeToLogs((entries) => {
     currentEntries = entries;
-    countBadge.textContent = String(entries.length);
-    countBadge.hidden = entries.length === 0;
-    render();
+    scheduleLogUpdate();
   });
+  dialog.addEventListener('close', () => window.clearTimeout(renderTimer));
 }
 
 function createLogRow(entry: LogEntry): HTMLElement {
@@ -91,9 +129,15 @@ function createLogRow(entry: LogEntry): HTMLElement {
     details.className = 'log-entry-details';
     const summary = document.createElement('summary');
     summary.textContent = 'STRUCTURED DATA';
-    const pre = document.createElement('pre');
-    pre.textContent = JSON.stringify(entry.fields, null, 2);
-    details.append(summary, pre);
+    let rendered = false;
+    details.addEventListener('toggle', () => {
+      if (rendered || !details.open) return;
+      const pre = document.createElement('pre');
+      pre.textContent = JSON.stringify(entry.fields, null, 2);
+      details.append(pre);
+      rendered = true;
+    });
+    details.append(summary);
     row.append(details);
   }
   return row;

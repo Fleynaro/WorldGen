@@ -1010,6 +1010,15 @@ button {
   overflow: auto;
   padding: 10px 24px;
 }
+.logs-more-button {
+  align-self: center;
+  min-height: 32px;
+  margin: 8px 0 12px;
+  padding: 0 14px;
+  color: #d0dcb5;
+  font: 8px var(--mono);
+  letter-spacing: 0.08em;
+}
 .logs-empty {
   padding: 34px 0;
   color: var(--muted);
@@ -1570,6 +1579,30 @@ button {
   color: #edb39c;
   font: 8px var(--mono);
   transform: translate(-50%, -50%);
+}
+.model-preview-load {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(235, 242, 220, 0.38);
+  border-radius: 4px;
+  background: rgba(15, 23, 18, 0.84);
+  color: #e0e9ce;
+  font: 8px var(--mono);
+  letter-spacing: 0.08em;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+.model-preview-load:hover:not(:disabled) {
+  border-color: #c4ce93;
+  background: rgba(25, 37, 29, 0.94);
+}
+.model-preview-load:disabled {
+  color: #a9b2a1;
+  cursor: progress;
 }
 .model-card-content {
   width: 100%;

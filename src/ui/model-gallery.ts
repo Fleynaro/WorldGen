@@ -66,7 +66,61 @@ export function setupModelGallery(registry: BuilderRegistry): void {
   let currentZoom = 1;
   let animationFrame = 0;
   let previewQueue: ModelEntry[] = [];
+  const queuedPreviews = new Set<string>();
   let previewTimer = 0;
+  let activePreviewRoot: THREE.Object3D | undefined;
+  let lastRenderTime = 0;
+  const entryById = new Map(entries.map((entry) => [entry.builder.id, entry]));
+
+  const previewObserver = new IntersectionObserver(
+    (observations) => {
+      observations.forEach((observation) => {
+        if (!observation.isIntersecting) return;
+        previewObserver.unobserve(observation.target);
+        const card = observation.target.closest<HTMLElement>('.model-card');
+        const entry = card ? entryById.get(card.dataset.builderId ?? '') : undefined;
+        if (!entry || entry.builder.preview?.mode === 'on-demand') return;
+        if (entry.root || entry.error || queuedPreviews.has(entry.builder.id)) return;
+        queuedPreviews.add(entry.builder.id);
+        previewQueue.push(entry);
+        scheduleNextPreview();
+      });
+    },
+    { root: browse, rootMargin: '120px 0px', threshold: 0.01 },
+  );
+
+  const setVisiblePreview = (root: THREE.Object3D | undefined): void => {
+    if (activePreviewRoot === root) return;
+    if (activePreviewRoot) activePreviewRoot.visible = false;
+    activePreviewRoot = root;
+    if (activePreviewRoot) activePreviewRoot.visible = true;
+  };
+
+  const updateCardState = (entry: ModelEntry): void => {
+    const card = cardContainer.querySelector<HTMLElement>(
+      `.model-card[data-builder-id="${CSS.escape(entry.builder.id)}"]`,
+    );
+    if (!card) return;
+    card.dataset.previewState = entry.error
+      ? 'failed'
+      : entry.root
+        ? 'ready'
+        : entry.builder.preview?.mode === 'on-demand'
+          ? 'requires-load'
+          : 'pending';
+    card.querySelector('.model-preview-load')?.remove();
+    if (entry.error && !card.querySelector('.model-card-preview-error')) {
+      const message = document.createElement('span');
+      message.className = 'model-card-preview-error';
+      message.textContent = 'PREVIEW UNAVAILABLE';
+      card.querySelector('.model-card-viewport')?.append(message);
+    }
+  };
+
+  const scheduleNextPreview = (): void => {
+    if (previewTimer !== 0 || previewQueue.length === 0) return;
+    previewTimer = window.setTimeout(buildNextPreview, 0);
+  };
 
   const categories = [...new Set(entries.map((entry) => entry.builder.builderType))].sort();
   categories.forEach((category) => {
@@ -97,15 +151,26 @@ export function setupModelGallery(registry: BuilderRegistry): void {
       );
     cardsCount.textContent = `${filtered.length} / ${entries.length} MODELS`;
     empty.hidden = filtered.length > 0;
-    cardContainer.replaceChildren(...filtered.map(createCard));
-    previewQueue = [...filtered];
+    previewObserver.disconnect();
+    previewQueue = [];
+    queuedPreviews.clear();
     window.clearTimeout(previewTimer);
-    previewTimer = window.setTimeout(buildNextPreview, 0);
+    previewTimer = 0;
+    const cards = filtered.map(createCard);
+    cardContainer.replaceChildren(...cards);
+    cards.forEach((card) => {
+      const entry = entryById.get(card.dataset.builderId ?? '');
+      const stage = card.querySelector<HTMLElement>('.model-card-viewport');
+      if (!entry || !stage || entry.builder.preview?.mode === 'on-demand') return;
+      if (!entry.root && !entry.error) previewObserver.observe(stage);
+    });
   };
 
   const buildNextPreview = (): void => {
+    previewTimer = 0;
     const entry = previewQueue.shift();
     if (!entry) return;
+    queuedPreviews.delete(entry.builder.id);
     if (!entry.root && !entry.error) {
       try {
         entry.defaults ??= createSchemaSample(
@@ -118,27 +183,22 @@ export function setupModelGallery(registry: BuilderRegistry): void {
         entry.error = error instanceof Error ? error.message : String(error);
         console.error(`Unable to create schema-driven preview for ${entry.builder.id}`, error);
       }
-      const card = cardContainer.querySelector<HTMLElement>(
-        `.model-card[data-builder-id="${CSS.escape(entry.builder.id)}"]`,
-      );
-      if (card) {
-        card.dataset.previewState = entry.error ? 'failed' : 'ready';
-        if (entry.error) {
-          const message = document.createElement('span');
-          message.className = 'model-card-preview-error';
-          message.textContent = 'PREVIEW UNAVAILABLE';
-          card.querySelector('.model-card-viewport')?.append(message);
-        }
-      }
+      updateCardState(entry);
     }
-    previewTimer = window.setTimeout(buildNextPreview, 0);
+    if (previewQueue.length > 0) previewTimer = window.setTimeout(buildNextPreview, 80);
   };
 
   const createCard = (entry: ModelEntry): HTMLElement => {
     const card = document.createElement('article');
     card.className = 'model-card';
     card.dataset.builderId = entry.builder.id;
-    card.dataset.previewState = entry.error ? 'failed' : entry.root ? 'ready' : 'pending';
+    card.dataset.previewState = entry.error
+      ? 'failed'
+      : entry.root
+        ? 'ready'
+        : entry.builder.preview?.mode === 'on-demand'
+          ? 'requires-load'
+          : 'pending';
     const stage = document.createElement('div');
     stage.className = 'model-card-viewport';
     if (entry.error) {
@@ -146,6 +206,33 @@ export function setupModelGallery(registry: BuilderRegistry): void {
       errorMessage.className = 'model-card-preview-error';
       errorMessage.textContent = 'PREVIEW UNAVAILABLE';
       stage.append(errorMessage);
+    }
+    if (entry.builder.preview?.mode === 'on-demand' && !entry.root && !entry.error) {
+      const loadButton = document.createElement('button');
+      loadButton.className = 'model-preview-load';
+      loadButton.type = 'button';
+      loadButton.textContent = 'LOAD PREVIEW';
+      loadButton.title = entry.builder.preview.reason;
+      loadButton.addEventListener('click', (event) => {
+        event.stopPropagation();
+        loadButton.disabled = true;
+        loadButton.textContent = 'BUILDING…';
+        card.dataset.previewState = 'loading';
+        try {
+          entry.defaults ??= createSchemaSample(
+            entry.builder.inputSchema,
+            registry,
+            new Set([entry.builder.id]),
+          );
+          mountEntry(entry, entry.defaults);
+          updateCardState(entry);
+        } catch (error) {
+          entry.error = error instanceof Error ? error.message : String(error);
+          console.error(`Unable to create schema-driven preview for ${entry.builder.id}`, error);
+          updateCardState(entry);
+        }
+      });
+      stage.append(loadButton);
     }
     const badge = document.createElement('span');
     badge.className = 'model-card-index';
@@ -198,7 +285,10 @@ export function setupModelGallery(registry: BuilderRegistry): void {
   };
 
   const mountEntry = (entry: ModelEntry, input: Record<string, unknown>): void => {
-    if (entry.root) scene.remove(entry.root);
+    if (entry.root) {
+      if (activePreviewRoot === entry.root) activePreviewRoot = undefined;
+      scene.remove(entry.root);
+    }
     entry.root = buildPreview(entry, input);
     const bounds = new THREE.Box3().setFromObject(entry.root);
     entry.bounds = bounds.getBoundingSphere(new THREE.Sphere());
@@ -265,8 +355,14 @@ export function setupModelGallery(registry: BuilderRegistry): void {
   };
 
   const draw = (): void => {
+    if (!dialog.open) {
+      animationFrame = 0;
+      return;
+    }
     animationFrame = requestAnimationFrame(draw);
-    if (!dialog.open) return;
+    const now = performance.now();
+    if (now - lastRenderTime < 33) return;
+    lastRenderTime = now;
     const detailOpen = !detail.hidden && selected !== undefined;
     const host = detailOpen ? detailViewport : grid;
     if (!detailOpen) canvas.classList.remove('models-canvas-detail');
@@ -283,9 +379,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
       renderer.setViewport(0, 0, canvas.width, canvas.height);
       renderer.setScissor(0, 0, canvas.width, canvas.height);
       renderer.clear(true, true, true);
-      entries.forEach((entry) => {
-        if (entry.root) entry.root.visible = entry.root === selected?.root;
-      });
+      setVisiblePreview(selected.root);
       frameModel(selected, rect.width / rect.height);
       renderer.render(scene, camera);
     } else {
@@ -296,7 +390,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
       const visibleCards = [...cardContainer.querySelectorAll<HTMLElement>('.model-card')];
       visibleCards.forEach((card) => {
         const stage = card.querySelector<HTMLElement>('.model-card-viewport');
-        const entry = entries.find((candidate) => candidate.builder.id === card.dataset.builderId);
+        const entry = entryById.get(card.dataset.builderId ?? '');
         if (!stage || !entry?.root) return;
         const stageRect = stage.getBoundingClientRect();
         const left = Math.round((stageRect.left - gridRect.left) * pixelRatio);
@@ -313,9 +407,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
         renderer.setViewport(left, bottom, stageWidth, stageHeight);
         renderer.setScissor(left, bottom, stageWidth, stageHeight);
         renderer.clear(true, true, true);
-        entries.forEach((candidate) => {
-          if (candidate.root) candidate.root.visible = candidate.root === entry.root;
-        });
+        setVisiblePreview(entry.root);
         entry.root.rotation.set(0, entry.root.rotation.y, 0);
         frameModel(entry, stageRect.width / stageRect.height);
         renderer.render(scene, camera);
@@ -502,6 +594,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
     currentZoom = 1;
     try {
       mountEntry(entry, selectedInput);
+      updateCardState(entry);
       renderControls(entry);
       buildStatus.textContent = 'MODEL READY';
     } catch (error) {
@@ -515,6 +608,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
     }
     renderCards();
     dialog.showModal();
+    if (animationFrame === 0) animationFrame = requestAnimationFrame(draw);
     requestAnimationFrame(() => {
       void renderer.domElement.offsetWidth;
     });
@@ -562,20 +656,34 @@ export function setupModelGallery(registry: BuilderRegistry): void {
     { passive: false },
   );
   dialog.addEventListener('close', () => {
+    previewObserver.disconnect();
+    previewQueue = [];
+    queuedPreviews.clear();
+    window.clearTimeout(previewTimer);
+    previewTimer = 0;
     detail.hidden = true;
     browse.hidden = false;
     selected = undefined;
     selectedInput = undefined;
+    entries.forEach((entry) => {
+      if (entry.builder.preview?.mode !== 'on-demand' || !entry.root) return;
+      disposeObject(entry.root);
+      entry.root = undefined;
+      entry.bounds = undefined;
+      entry.defaults = undefined;
+      updateCardState(entry);
+    });
+    activePreviewRoot = undefined;
     if (canvas.parentElement !== grid) grid.prepend(canvas);
   });
 
   renderCards();
   setLighting('day');
-  animationFrame = requestAnimationFrame(draw);
   window.addEventListener('beforeunload', () => {
     cancelAnimationFrame(animationFrame);
     window.clearTimeout(rebuildTimer);
     window.clearTimeout(previewTimer);
+    previewObserver.disconnect();
     entries.forEach((entry) => disposeObject(entry.root));
     renderer.dispose();
   });

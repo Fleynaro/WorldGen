@@ -533,3 +533,28 @@ This log follows the chronological order of the user prompts in the project conv
 - `pnpm test:visual` passed all 4 Playwright scenarios, including previews for every registered builder, city profile generation, and live Model Library editing. No NaN geometry warnings appeared after the window instance fix.
 - `pnpm test:visual:rewrite --rewrite-builder=city.metropolis,city.roads,city.road-bridge,city.buildings,city.streetscape,city.house,city.apartments,city.office-tower,city.skyscraper,city.business-center,city.theater,city.civic-center,city.warehouse,world.city-profile` passed and refreshed only the requested city evidence.
 - Inspected the resulting full-city, road-network, city-skyscraper, city-theater, and building-placement screenshots. `pnpm format` and `pnpm format:check` passed.
+
+## 24. Reduce Application Lag and Defer Heavy Previews
+
+### User prompt
+
+> The app is lagging badly. Can you optimize it? For example, the Model Library probably should not generate whole cities and other complex objects in card previews. Maybe add a **Load** button only for the heavy models. Show logs in paginated batches with a **Show More** control. Identify and fix anything else that is obviously contributing to the lag.
+
+### Work completed
+
+- Added registry metadata for expensive city previews. City composition, road-network, building-placement, and streetscape cards now show a **Load Preview** button instead of eagerly generating their nested terrain, roads, bridges, and buildings. Explicitly loaded previews are disposed when the library closes.
+- Changed ordinary card previews to load only when their cards approach the visible scroll area, one at a time. The gallery now renders at a capped 30 FPS, uses an ID lookup and incremental visibility switching, and releases heavy preview resources when leaving the library.
+- Paginated the log viewer to 100 displayed entries with **Show More Logs**. Log filtering is debounced, the viewer avoids rebuilding DOM while closed, and structured JSON is generated only when its disclosure is opened. Log updates are batched so thousands of builder events no longer trigger a full panel redraw or an array copy each time.
+- Removed full-scene traversals from the main animation frame. Animated cloud nodes and the sky dome are now cached when a generated world is installed. Reduced the renderer's pixel-ratio cap to lower per-frame pixel cost on high-DPI displays.
+- Documented the builder preview policy so future expensive builders opt into on-demand loading through their registry definition, without UI-specific ID lists.
+
+### Files
+
+- [Builder preview policy type](../src/core/builders/builder-registry.ts), [city composition builder](../src/builders/city/city.builder.ts), [city roads builder](../src/builders/city/roads/road-network.builder.ts), [city building placement builder](../src/builders/city/placement/buildings.builder.ts), [city streetscape builder](../src/builders/city/streetscape/streetscape.builder.ts)
+- [Model Library lazy loading and render throttling](../src/ui/model-gallery.ts), [log pagination and debounced updates](../src/ui/log-viewer.ts), [batched log publication](../src/core/logging/logger.ts), [world renderer animation cache](../src/viewport/create-renderer.ts), [world install hook](../src/main.ts)
+- [Load and pagination controls](../index.html), [preview and log styles](../src/style.css), [builder authoring rule](../AGENTS.md), [performance documentation](../README.md), [change history](change-history.md)
+
+### Verification
+
+- `pnpm build` passed with strict TypeScript checks and a production bundle. Vite reports its existing advisory that the main bundle exceeds 500 kB.
+- `pnpm format` and `pnpm format:check` passed.

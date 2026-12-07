@@ -21,6 +21,8 @@ Install the Playwright browser once with `pnpm exec playwright install chromium`
 
 Run deterministic layout and clearance tests with `pnpm test:unit`. City generation builds gentle terrain first, then a seeded curved road hierarchy, river bridges, mixed-use building fronts, and streetscape details. City controls tune footprint, density, and road complexity; select **Small town** for a compact low-rise profile.
 
+The Model Library loads lightweight previews as cards enter view. Builders that declare an on-demand preview policy show a **Load Preview** button, so complex city layers are built only when requested. The log viewer renders 100 entries at a time; **Show More Logs** reveals the next page, while **Copy All Logs** still copies the complete session.
+
 ## Editor controls
 
 - Change the seed, season, forest density, house count, or trail count, then select **Regenerate**.

@@ -254,6 +254,7 @@ function regenerate(): void {
         disposeObjectTree(activeWorld);
       }
       activeWorld = nextWorld;
+      editor.setWorldRoot(activeWorld);
       editor.scene.add(activeWorld);
       buildStatus.textContent = 'WORLD READY';
       rootLogger.info({ seed, objectCount: countWorldObjects(activeWorld) }, 'World generation completed');
