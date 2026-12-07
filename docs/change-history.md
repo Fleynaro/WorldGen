@@ -788,3 +788,32 @@ Make the chair more universal, from primitive stools to elaborate royal and sci-
 ### Verification
 
 Source inspection only. GitHub access works through the connector, but the runtime cannot resolve github.com and pnpm is unavailable. Build, formatting, unit tests, Chromium visual suite and screenshot capture remain unverified.
+
+## Normalized semantic starship generator
+
+### Request
+
+Create a starship in the same vector-based style as the chair, with ship-specific semantic and low-level features including engine power and armament.
+
+### Changes
+
+- Added an independent registered spacecraft builder, with eighteen semantic and seventy low-level normalized coordinates, deterministic seed handling and numeric vector APIs.
+- Reused the generic semantic input editor. High-level mode is enabled by default, and the derived profile is visible but locked.
+- Added six hull families, optional twin hulls, modular propulsion, decorative fictional weapon props, cargo, habitat, hangar, wings, nacelles, annular structures and surface detail. PBR materials and batched surface details use no new dependencies.
+- Added registry and Builder Lab integration, documentation, and unit/browser regression tests.
+
+### Files
+
+- [src/core/builders/register-default-builders.ts](../src/core/builders/register-default-builders.ts)
+- [src/builder-lab.ts](../src/builder-lab.ts)
+- [docs/change-history.md](../docs/change-history.md)
+- [tests/model-gallery.spec.ts](../tests/model-gallery.spec.ts)
+- [src/builders/space/ships/vector-ship/vector-ship.builder.ts](../src/builders/space/ships/vector-ship/vector-ship.builder.ts)
+- [tests/unit/vector-ship.test.ts](../tests/unit/vector-ship.test.ts)
+- [src/builders/space/ships/vector-ship/README.md](../src/builders/space/ships/vector-ship/README.md)
+- [src/builders/space/ships/vector-ship/vector-ship.schema.ts](../src/builders/space/ships/vector-ship/vector-ship.schema.ts)
+- [src/builders/space/ships/vector-ship/vector-ship.high-profile.ts](../src/builders/space/ships/vector-ship/vector-ship.high-profile.ts)
+
+### Verification
+
+Source inspection and GitHub integration only. Local git access fails DNS resolution and pnpm is unavailable. Build, formatting, unit tests, Chromium visual suite and screenshot capture have not been executed.

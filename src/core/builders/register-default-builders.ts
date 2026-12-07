@@ -37,6 +37,7 @@ import { starfieldBuilder } from '../../builders/space/starfield/starfield.build
 import { endorBuilder } from '../../builders/space/planets/endor/endor.builder';
 import { deathStarBuilder } from '../../builders/space/stations/death-star/death-star.builder';
 import { starDestroyerBuilder } from '../../builders/space/ships/star-destroyer/star-destroyer.builder';
+import { vectorShipBuilder } from '../../builders/space/ships/vector-ship/vector-ship.builder';
 import { starWarsSpaceBuilder } from '../../builders/space/scene/star-wars.builder';
 
 export function createDefaultBuilderRegistry(): BuilderRegistry {
@@ -79,6 +80,7 @@ export function createDefaultBuilderRegistry(): BuilderRegistry {
   registry.register(endorBuilder);
   registry.register(deathStarBuilder);
   registry.register(starDestroyerBuilder);
+  registry.register(vectorShipBuilder);
   registry.register(starWarsSpaceBuilder);
   return registry;
 }

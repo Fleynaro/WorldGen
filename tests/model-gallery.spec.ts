@@ -84,3 +84,31 @@ test('vector chair high profile locks low controls and updates their effective v
   await expect(detail).toHaveValue('0.95');
   await expect(sciFi).toBeDisabled();
 });
+
+test('vector starship supports semantic controls and a manual derived profile', async ({ page }) => {
+  await page.route(/https?:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, route => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#buildStatus')).toContainText('WORLD READY', { timeout: 30_000 });
+  await page.locator('#showModelsButton').click();
+  await page.locator('#modelsSearch').fill('Vector starship');
+  await page.locator('[data-builder-id="space.ship.vector"] .model-card-content').click();
+  const controls = page.locator('#modelParameters');
+  const toggle = controls.locator('[data-field-path="useHighProfile"] input');
+  const power = controls.locator('[data-field-path="highProfile.enginePower"] input');
+  await controls.locator('details[data-field-path="profile"] summary').click();
+  const engine = controls.locator('[data-field-path="profile.engineSize"] input');
+  await expect(toggle).toBeChecked();
+  await expect(power).toBeEnabled();
+  await expect(engine).toBeDisabled();
+  await power.evaluate(element => {
+    const slider = element as HTMLInputElement;
+    slider.value = '1';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(engine).toHaveValue('1');
+  await expect(page.locator('#modelBuildStatus')).toHaveText('MODEL UPDATED', { timeout: 10_000 });
+  await toggle.uncheck();
+  await expect(power).toBeDisabled();
+  await expect(engine).toBeEnabled();
+  await expect(engine).toHaveValue('1');
+});

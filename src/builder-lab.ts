@@ -41,6 +41,7 @@ import { defaultStarfieldInput } from './builders/space/starfield/starfield.sche
 import { defaultEndorInput } from './builders/space/planets/endor/endor.schema';
 import { defaultDeathStarInput } from './builders/space/stations/death-star/death-star.schema';
 import { defaultStarDestroyerInput } from './builders/space/ships/star-destroyer/star-destroyer.schema';
+import { defaultVectorShipInput } from './builders/space/ships/vector-ship/vector-ship.schema';
 import { defaultStarWarsSpaceInput } from './builders/space/scene/star-wars.schema';
 import { presentationBounds } from './core/world/presentation-bounds';
 import { rootLogger } from './core/logging/logger';
@@ -205,6 +206,8 @@ function makePreviewCase(builderId: string): PreviewCase {
       return { input: { ...defaultDeathStarInput, seed }, fixtures: {} };
     case 'space.ship.star-destroyer':
       return { input: { ...defaultStarDestroyerInput, seed }, fixtures: {} };
+    case 'space.ship.vector':
+      return { input: { ...defaultVectorShipInput, seed }, fixtures: {} };
     case 'world.star-wars-space':
       return { input: { ...defaultStarWarsSpaceInput, seed }, fixtures: {} };
     case 'landscape.terrain':
