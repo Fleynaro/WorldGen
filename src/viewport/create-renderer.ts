@@ -23,10 +23,10 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.18;
 
-  scene.add(new THREE.HemisphereLight('#e6f0eb', '#526858', 2.1));
-  const sunlight = new THREE.DirectionalLight('#fff0d4', 3.15);
+  scene.add(new THREE.HemisphereLight('#f1f5ef', '#687760', 2.6));
+  const sunlight = new THREE.DirectionalLight('#fff3dc', 3.6);
   sunlight.position.set(-145, 175, 120);
   sunlight.castShadow = true;
   sunlight.shadow.mapSize.set(2048, 2048);

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101713" />
+    <title>WorldGen Builder Lab</title>
+  </head>
+  <body>
+    <main class="lab-shell">
+      <header class="lab-header">
+        <a href="/" class="lab-brand"><span>WG</span><strong>BUILDER LAB</strong></a>
+        <p>Build, inspect, and capture every registered 3D builder.</p>
+        <a class="back-link" href="/">Back to WorldGen ↗</a>
+      </header>
+      <section class="lab-layout">
+        <aside class="lab-controls">
+          <div class="section-kicker">VISUAL INSPECTION</div>
+          <label for="builderSelect">BUILDER</label>
+          <select id="builderSelect"></select>
+          <p id="builderDescription" class="builder-description"></p>
+          <div class="lab-buttons">
+            <button id="buildButton" class="build-button" type="button">BUILD PREVIEW</button>
+            <button id="resetButton" class="reset-button" type="button">RESET PARAMETERS</button>
+          </div>
+          <label for="parametersInput">BUILDER PARAMETERS · JSON</label>
+          <textarea id="parametersInput" spellcheck="false" aria-label="Builder parameters JSON"></textarea>
+          <p class="control-hint">
+            Edit the sample values and rebuild. Fixture tokens connect placement builders to a sample
+            landscape or house.
+          </p>
+          <div id="buildStatus" class="build-status" role="status" aria-live="polite">Preparing preview…</div>
+          <dl id="buildStats" class="build-stats"></dl>
+        </aside>
+        <section id="captureCard" class="capture-card" aria-label="Four-angle builder preview">
+          <header class="capture-heading">
+            <div>
+              <div id="builderTags" class="builder-tags"></div>
+              <h1 id="captureTitle">Loading builder…</h1>
+              <p id="captureDescription"></p>
+            </div>
+            <span class="capture-mark">4 VIEW STUDY</span>
+          </header>
+          <div id="viewportGrid" class="viewport-grid">
+            <canvas id="builderViewport" aria-label="Builder model shown from four viewpoints"></canvas>
+            <span class="view-label label-front">FRONT</span>
+            <span class="view-label label-side">SIDE</span>
+            <span class="view-label label-top">TOP</span>
+            <span class="view-label label-three-quarter">3/4</span>
+            <div id="viewportMessage" class="viewport-message" hidden></div>
+          </div>
+          <footer class="capture-caption">
+            <span class="caption-kicker">GENERATED WITH THESE PARAMETERS</span>
+            <div id="parameterCaption" class="parameter-caption"></div>
+          </footer>
+        </section>
+      </section>
+      <footer class="lab-footer">
+        <span>PLAYWRIGHT BUILDER VISUAL CHECKS</span><span>DRAG TO ROTATE · SCROLL TO ZOOM</span>
+      </footer>
+    </main>
+    <script type="module" src="/src/builder-lab.ts"></script>
+  </body>
+</html>
