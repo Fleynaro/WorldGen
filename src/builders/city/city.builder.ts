@@ -129,7 +129,7 @@ export const cityBuilder = defineBuilder<CityBuilderInput, WorldObject>({
         outputType: ObjectKind.CityInfrastructure,
       })
       .build(
-        { landscape: input.landscape, roads, seed: input.seed, density: input.buildingDensity },
+        { landscape: input.landscape, roads, buildings, seed: input.seed, density: input.buildingDensity },
         context.child('streetscape'),
       );
     city.add(streetscape);

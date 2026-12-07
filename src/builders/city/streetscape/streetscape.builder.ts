@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { BuilderKind, ObjectKind } from '../../../core/schema/common';
-import { stableId } from '../../../core/builders/build-context';
+import { BuilderKind, ObjectKind, BaseObjectPropertiesSchema } from '../../../core/schema/common';
+import { stableId, createRandom } from '../../../core/builders/build-context';
 import { defineBuilder } from '../../../core/builders/builder-registry';
 import { AnchorKind } from '../../../core/world/anchor';
 import { WorldObject } from '../../../core/world/world-object';
-import { landscapeHeightAt } from '../../landscape/landscape.builder';
-import type { CityPlan, CityRoadRoute } from '../city-plan';
-import { CityStreetscapeInputSchema, type CityStreetscapeInput } from './streetscape.schema';
-import { BaseObjectPropertiesSchema } from '../../../core/schema/common';
 import { schema } from '../../../core/schema/schema';
+import { getTerrainData, landscapeHeightAt } from '../../landscape/landscape.builder';
+import { allocateCityLots, distanceToPolyline, lotEnvelope, type CityPlan, type CityLot } from '../city-plan';
+import { footprintHitsPoint, footprintHitsPolyline, footprintsOverlap, JUNCTION_CLEARANCE, pointKey, polylineLengths, roadHalfWidth, SIDEWALK_WIDTH, type OrientedFootprint } from '../city-geometry';
+import { crossPoint, type RoadProfile } from '../roads/road-surface';
+import { CityStreetscapeInputSchema, type CityStreetscapeInput } from './streetscape.schema';
 
 const StreetscapePropertiesSchema = BaseObjectPropertiesSchema.extend(
   {
@@ -31,185 +32,202 @@ const StreetscapePropertiesSchema = BaseObjectPropertiesSchema.extend(
   'City street detail counts.',
 );
 
-function routeLength(route: CityRoadRoute): number {
-  return route.points.slice(1).reduce((length, point, index) => {
-    const previous = route.points[index]!;
-    return length + Math.hypot(point.x - previous.x, point.z - previous.z);
-  }, 0);
+
+/** A tiny procedural bitmap keeps sign lettering independent of browser fonts and external assets. */
+function stopTexture(): THREE.DataTexture {
+  const glyphs = [
+    ['111','100','111','001','111'], ['111','010','010','010','010'],
+    ['111','101','101','101','111'], ['110','101','110','100','100'],
+  ];
+  const width = 15;
+  const height = 5;
+  const data = new Uint8Array(width * height * 4);
+  glyphs.forEach((glyph, letter) => glyph.forEach((row, y) => [...row].forEach((pixel, x) => {
+    if (pixel !== '1') return;
+    const index = ((height - 1 - y) * width + letter * 4 + x) * 4;
+    data.set([255, 255, 255, 255], index);
+  })));
+  const texture = new THREE.DataTexture(data, width, height);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 export const cityStreetscapeBuilder = defineBuilder<CityStreetscapeInput, WorldObject>({
-  preview: {
-    mode: 'on-demand',
-    reason: 'This preview builds a multi-layer city with many meshes and generated sub-builders.',
-  },
-  id: 'city.streetscape',
-  name: 'City streetscape details',
-  description:
-    'Places streetlights, traffic signs, planted medians, and low-poly street trees along pedestrian edges.',
-  builderType: BuilderKind.City,
-  outputType: ObjectKind.CityInfrastructure,
+  preview: { mode: 'on-demand', reason: 'Builds pedestrian details over the generated road network.' },
+  id: 'city.streetscape', name: 'City streetscape details',
+  description: 'Places streetlights and traffic signs on real dry sidewalks and pocket parks in unoccupied urban land.',
+  builderType: BuilderKind.City, outputType: ObjectKind.CityInfrastructure,
   inputSchema: CityStreetscapeInputSchema,
   build(rawInput, context) {
     const input = CityStreetscapeInputSchema.parse(rawInput, 'city-streetscape.input');
     const plan = input.roads.userData.cityRoadPlan as CityPlan | undefined;
-    if (!plan) throw new TypeError('Streetscape placement requires a generated city road plan.');
+    const profiles = input.roads.userData.cityRoadProfiles as RoadProfile[] | undefined;
+    if (!plan || !profiles) throw new TypeError('Streetscape placement requires generated street profiles.');
     const result = new WorldObject({
-      id: stableId(context, 'city-streetscape'),
-      objectType: ObjectKind.CityInfrastructure,
-      displayName: 'City Streetscape',
-      description:
-        'Pedestrian lighting, road signs, planted medians, and street trees arranged along the city road hierarchy.',
-      builderId: 'city.streetscape',
-      seed: input.seed,
-      propertySchema: StreetscapePropertiesSchema,
-      properties: {
-        displayName: 'City Streetscape',
-        description: 'Streetlights, signs, medians, planters, and trees.',
-        lampCount: 0,
-        signCount: 0,
-        plantedCount: 0,
-      },
+      id: stableId(context, 'city-streetscape'), objectType: ObjectKind.CityInfrastructure,
+      displayName: 'City Streetscape', description: 'Street furniture and urban greenery outside carriageways.',
+      builderId: 'city.streetscape', seed: input.seed, propertySchema: StreetscapePropertiesSchema,
+      properties: { displayName: 'City Streetscape', description: 'Lamps, traffic signs and pocket parks.',
+        lampCount: 0, signCount: 0, plantedCount: 0 },
     });
-    const lampGeometry = new THREE.CylinderGeometry(0.12, 0.22, 6.2, 8);
-    const lampMaterial = new THREE.MeshStandardMaterial({
-      color: '#465254',
-      roughness: 0.58,
-      metalness: 0.52,
-    });
-    const lampCount = Math.max(
-      1,
-      Math.round(plan.roads.reduce((sum, route) => sum + routeLength(route), 0) / (34 / input.density)),
-    );
-    const lampInstances = new THREE.InstancedMesh(lampGeometry, lampMaterial, lampCount);
-    const lampHeadGeometry = new THREE.BoxGeometry(1.1, 0.18, 0.4);
-    const lampHeadMaterial = new THREE.MeshStandardMaterial({
-      color: '#d9d2ad',
-      emissive: '#d6c685',
-      emissiveIntensity: 0.36,
-      roughness: 0.45,
-    });
-    const lampHeads = new THREE.InstancedMesh(lampHeadGeometry, lampHeadMaterial, lampCount);
-    const dummy = new THREE.Object3D();
-    let lampIndex = 0;
-    let signCount = 0;
-    let plantedCount = 0;
-    plan.roads.forEach((route, routeIndex) => {
-      if (route.roadClass === 'highway') return;
-      const routeSteps = Math.max(2, Math.ceil(routeLength(route) / (34 / input.density)));
-      for (let step = 0; step < routeSteps && lampIndex < lampCount; step++) {
-        const t = (step + (routeIndex % 2) * 0.5) / routeSteps;
-        const segment = Math.min(route.points.length - 2, Math.floor(t * (route.points.length - 1)));
-        const start = route.points[segment]!;
-        const end = route.points[segment + 1]!;
-        const tangentLength = Math.hypot(end.x - start.x, end.z - start.z) || 1;
-        const tangentX = (end.x - start.x) / tangentLength;
-        const tangentZ = (end.z - start.z) / tangentLength;
-        const normalX = -tangentZ;
-        const normalZ = tangentX;
-        const side = (lampIndex + routeIndex) % 2 === 0 ? 1 : -1;
-        const x =
-          THREE.MathUtils.lerp(start.x, end.x, t * (route.points.length - 1) - segment) +
-          normalX * side * (route.width * 0.5 + 3.1);
-        const z =
-          THREE.MathUtils.lerp(start.z, end.z, t * (route.points.length - 1) - segment) +
-          normalZ * side * (route.width * 0.5 + 3.1);
-        const y = landscapeHeightAt(input.landscape, x, z);
-        dummy.position.set(x, y + 3.1, z);
-        dummy.rotation.set(0, Math.atan2(tangentX, tangentZ) + side * 0.45, 0);
-        dummy.updateMatrix();
-        lampInstances.setMatrixAt(lampIndex, dummy.matrix);
-        dummy.position.set(x + tangentX * side * 0.52, y + 6.0, z + tangentZ * side * 0.52);
-        dummy.updateMatrix();
-        lampHeads.setMatrixAt(lampIndex, dummy.matrix);
-        lampIndex++;
-      }
-      if (route.roadClass === 'boulevard') {
-        const medianMaterial = new THREE.MeshStandardMaterial({ color: '#667851', roughness: 0.95 });
-        const point = route.points[Math.floor(route.points.length / 2)]!;
-        const median = new THREE.Mesh(new THREE.BoxGeometry(11, 0.24, 5), medianMaterial);
-        median.position.set(point.x, landscapeHeightAt(input.landscape, point.x, point.z) + 1.35, point.z);
-        median.name = `streetscape:planted-median:${route.id}`;
-        median.receiveShadow = true;
-        result.add(median);
-        const tree = new THREE.Mesh(
-          new THREE.IcosahedronGeometry(2.5, 1),
-          new THREE.MeshStandardMaterial({ color: '#6f8a60', roughness: 0.9 }),
-        );
-        tree.position.set(point.x, median.position.y + 2.5, point.z);
-        tree.name = `streetscape:median-tree:${route.id}`;
-        result.add(tree);
-        plantedCount++;
-      }
-    });
-    lampInstances.count = lampIndex;
-    lampHeads.count = lampIndex;
-    lampInstances.instanceMatrix.needsUpdate = true;
-    lampHeads.instanceMatrix.needsUpdate = true;
-    lampInstances.name = 'streetscape:streetlight-poles';
-    lampHeads.name = 'streetscape:streetlight-heads';
-    lampInstances.castShadow = true;
-    lampHeads.castShadow = true;
-    result.add(lampInstances, lampHeads);
+    const poleMaterial = new THREE.MeshStandardMaterial({ color: '#465254', roughness: 0.58, metalness: 0.4 });
+    const headMaterial = new THREE.MeshStandardMaterial({ color: '#e5d8b7', emissive: '#d6c685', emissiveIntensity: 0.27 });
+    const poleGeometry = new THREE.CylinderGeometry(0.10, 0.15, 5.6, 8);
+    const headGeometry = new THREE.BoxGeometry(0.9, 0.18, 0.38);
+    const lampSites: THREE.Vector3[] = [];
+    const signSites: THREE.Vector3[] = [];
+    const rivers = getTerrainData(input.landscape).rivers;
+    const degree = new Map<string, number>();
+    for (const route of plan.roads)
+      for (const p of [route.points[0]!, route.points.at(-1)!])
+        degree.set(pointKey(p), (degree.get(pointKey(p)) ?? 0) + 1);
+    const spacing = 30 / Math.sqrt(input.density);
+    const signs = new THREE.Group();
+    signs.name = 'streetscape:traffic-signs';
+    const red = new THREE.MeshStandardMaterial({ color: '#b93631', roughness: 0.75 });
+    const border = new THREE.MeshStandardMaterial({ color: '#f1eae2', roughness: 0.75 });
+    const letters = new THREE.MeshBasicMaterial({ map: stopTexture(), transparent: true, depthWrite: false });
+    const signGeometry = new THREE.CylinderGeometry(0.64, 0.64, 0.08, 8);
+    const borderGeometry = new THREE.CylinderGeometry(0.69, 0.69, 0.075, 8);
+    const signPostGeometry = new THREE.CylinderGeometry(0.055, 0.075, 2.55, 8);
+    const textGeometry = new THREE.PlaneGeometry(0.92, 0.31);
 
-    const signMaterial = new THREE.MeshStandardMaterial({
-      color: '#d34d40',
-      roughness: 0.56,
-      metalness: 0.08,
-    });
-    const signPostMaterial = new THREE.MeshStandardMaterial({
-      color: '#596465',
-      roughness: 0.6,
-      metalness: 0.55,
-    });
-    for (let index = 1; index < plan.junctions.length; index += 4) {
-      const point = plan.junctions[index]!;
-      const y = landscapeHeightAt(input.landscape, point.x, point.z);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 3.2, 8), signPostMaterial);
-      post.position.set(point.x + 10, y + 1.6, point.z + 7);
-      post.name = `streetscape:traffic-sign-post:${index}`;
-      post.castShadow = true;
-      result.add(post);
-      const sign = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 0.14), signMaterial);
-      sign.position.set(point.x + 10, y + 3.1, point.z + 7);
-      sign.name = `streetscape:stop-sign:${index}`;
-      sign.castShadow = true;
-      result.add(sign);
-      result.addAnchor({
-        id: `${result.metadata.id}:traffic-control:${index}`,
-        name: `Traffic control ${signCount + 1}`,
-        type: AnchorKind.PlacementSurface,
-        description: 'Road sign placement next to a major city junction.',
-        position: [point.x + 10, y + 3.1, point.z + 7],
-        shape: { kind: 'box', size: [2.2, 4, 1] },
-        visible: false,
-        tags: ['city', 'traffic-sign', 'junction'],
-      });
-      signCount++;
+    for (const profile of profiles) {
+      const { route, samples, crossings } = profile;
+      const distances = polylineLengths(samples);
+      const length = distances.at(-1)!;
+      const isBridge = (index: number) => crossings.some((c) =>
+        index >= Math.max(0, c.startIndex - 2) && index <= Math.min(samples.length - 1, c.endIndex + 2));
+      function sidewalkSite(index: number, side: number): THREE.Vector3 | undefined {
+        if (index <= 0 || index >= samples.length - 1 || isBridge(index)) return undefined;
+        const row = samples[index]!;
+        const point = crossPoint(row, side * (route.width / 2 + SIDEWALK_WIDTH * 0.62), row.sidewalkOffset);
+        // Protect live traffic lanes, including other arms of a nearby intersection.
+        if (plan.roads.some((other) =>
+          distanceToPolyline(point, other.points) < other.width / 2 + 0.45)) return undefined;
+        if (rivers.some((river) => distanceToPolyline(point, river.points) < river.width * 0.78)) return undefined;
+        if (lampSites.some((p) => p.distanceTo(point) < 3) || signSites.some((p) => p.distanceTo(point) < 2.5)) return undefined;
+        return point;
+      }
+      let lastLamp = -spacing;
+      for (let i = 1; i < samples.length - 1; i++) {
+        const distance = distances[i]!;
+        if (distance < 5 || length - distance < 5 || distance - lastLamp < spacing) continue;
+        const side = (lampSites.length + route.id.length) % 2 ? 1 : -1;
+        const point = sidewalkSite(i, side) ?? sidewalkSite(i, -side);
+        if (!point) continue;
+        lastLamp = distance;
+        const lamp = new THREE.Mesh(poleGeometry, poleMaterial);
+        lamp.position.copy(point).y += 2.8;
+        lamp.castShadow = true;
+        lamp.name = 'streetscape:lamp';
+        result.add(lamp);
+        const row = samples[i]!;
+        const inward = Math.sign((point.x - row.x) * row.normalX + (point.z - row.z) * row.normalZ);
+        const head = new THREE.Mesh(headGeometry, headMaterial);
+        head.position.set(point.x - row.normalX * inward * 0.25, point.y + 5.55, point.z - row.normalZ * inward * 0.25);
+        head.rotation.y = Math.atan2(-row.normalZ, row.normalX);
+        head.name = 'streetscape:lamp-head';
+        result.add(head);
+        lampSites.push(point);
+      }
+      // Minor streets receive stop signs at actual multi-arm junctions; major through lanes stay clear.
+      if (route.roadClass !== 'local') continue;
+      for (const end of [0, 1]) {
+        const node = end === 0 ? route.points[0]! : route.points.at(-1)!;
+        if ((degree.get(pointKey(node)) ?? 0) < 3 || length < 7) continue;
+        const index = end === 0 ? distances.findIndex((d) => d >= 2.5) : distances.findIndex((d) => d >= length - 4);
+        const site = sidewalkSite(index, end === 0 ? -1 : 1);
+        if (!site) continue;
+        const row = samples[index]!;
+        const group = new THREE.Group();
+        group.name = 'streetscape:stop-sign';
+        group.position.copy(site);
+        const heading = Math.atan2(row.normalZ, -row.normalX);
+        group.rotation.y = heading + (end === 0 ? Math.PI : 0);
+        const post = new THREE.Mesh(signPostGeometry, poleMaterial);
+        post.position.y = 1.275;
+        group.add(post);
+        for (const [geometry, material, offset] of [[borderGeometry, border, 0], [signGeometry, red, 0.025]] as const) {
+          const plate = new THREE.Mesh(geometry, material);
+          plate.rotation.x = Math.PI / 2;
+          plate.position.set(0, 2.58, offset);
+          group.add(plate);
+        }
+        const lettering = new THREE.Mesh(textGeometry, letters);
+        lettering.position.set(0, 2.58, 0.071);
+        group.add(lettering);
+        signs.add(group);
+        signSites.push(site);
+      }
     }
-    result.addAnchor({
-      id: `${result.metadata.id}:street-light-coverage`,
-      name: 'Street lighting coverage',
-      type: AnchorKind.PlacementSurface,
-      description: 'Pedestrian lighting corridor along the non-highway street network.',
-      position: [0, 0, 0],
-      shape: { kind: 'box', size: [plan.footprint, 12, plan.footprint] },
-      visible: false,
-      tags: ['city', 'lighting', 'streetscape'],
-    });
-    result.properties.lampCount = lampIndex;
-    result.properties.signCount = signCount;
-    result.properties.plantedCount = plantedCount;
-    context.logger.info(
-      {
-        lampCount: lampIndex,
-        signCount,
-        plantedMedianCount: plantedCount,
-        routeCount: plan.roads.length,
-        density: input.density,
-      },
-      'City streetscape features placed',
-    );
+    result.add(signs);
+    if (signSites.length === 0) {
+      signGeometry.dispose(); borderGeometry.dispose(); signPostGeometry.dispose(); textGeometry.dispose();
+      red.dispose(); border.dispose(); letters.map?.dispose(); letters.dispose();
+    }
+
+    const lots = (input.buildings?.userData.occupiedLots as CityLot[] | undefined)
+      ?? allocateCityLots(plan, { density: input.density, rivers });
+    const reserved: OrientedFootprint[] = lots.map(lotEnvelope);
+    const parks: OrientedFootprint[] = [];
+    const random = createRandom(input.seed ^ 0x1f6723);
+    const grass = new THREE.MeshStandardMaterial({ color: '#78935d', roughness: 1 });
+    const foliage = new THREE.MeshStandardMaterial({ color: '#526f47', roughness: 1, flatShading: true });
+    const bark = new THREE.MeshStandardMaterial({ color: '#70543b', roughness: 1 });
+    const parkHalf = plan.footprint * 0.40;
+    // Empty blocks can become pocket parks, never arbitrary medians across traffic lanes.
+    for (let z = -parkHalf + 9; z <= parkHalf - 9; z += 18) {
+      for (let x = -parkHalf + 9; x <= parkHalf - 9; x += 18) {
+        if (parks.length >= Math.max(3, Math.round(plan.footprint / 28))) break;
+        const rect = { x: x + random.range(-2, 2), z: z + random.range(-2, 2), yaw: 0, width: 11, depth: 11 };
+        if (plan.roads.every((r) => distanceToPolyline(rect, r.points) > 34)) continue;
+        if (plan.roads.some((r) => footprintHitsPolyline(rect, r.points, roadHalfWidth(r) + 1))) continue;
+        if (plan.junctions.some((p) => footprintHitsPoint(rect, p, JUNCTION_CLEARANCE))) continue;
+        if (rivers.some((r) => footprintHitsPolyline(rect, r.points, r.width * 0.84 + 2))) continue;
+        if (reserved.some((r) => footprintsOverlap(rect, r, 1.5))) continue;
+        const geometry = new THREE.PlaneGeometry(rect.width, rect.depth, 8, 8);
+        geometry.rotateX(-Math.PI / 2);
+        const vertices = geometry.getAttribute('position');
+        for (let i = 0; i < vertices.count; i++)
+          vertices.setY(i, landscapeHeightAt(input.landscape, rect.x + vertices.getX(i), rect.z + vertices.getZ(i)) + 0.045);
+        geometry.computeVertexNormals();
+        const lawn = new THREE.Mesh(geometry, grass);
+        lawn.position.set(rect.x, 0, rect.z);
+        lawn.name = 'streetscape:pocket-park';
+        lawn.receiveShadow = true;
+        result.add(lawn);
+        for (const offset of [-2.6, 2.6]) {
+          const px = rect.x + offset;
+          const pz = rect.z - offset * 0.45;
+          const y = landscapeHeightAt(input.landscape, px, pz);
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 2.6, 8), bark);
+          trunk.position.set(px, y + 1.3, pz);
+          const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9, 1), foliage);
+          crown.position.set(px, y + 3.3, pz);
+          crown.scale.y = 1.2;
+          trunk.castShadow = crown.castShadow = true;
+          result.add(trunk, crown);
+        }
+        parks.push(rect);
+        reserved.push(rect);
+        result.addAnchor({
+          id: result.metadata.id + ':park-' + parks.length, name: 'Pocket park ' + parks.length,
+          type: AnchorKind.Meadow, description: 'Reserved green space between occupied lots and streets.',
+          position: [rect.x, landscapeHeightAt(input.landscape, rect.x, rect.z), rect.z],
+          shape: { kind: 'box', size: [rect.width, 0.4, rect.depth] }, visible: false,
+          tags: ['city', 'park', 'green-space'],
+        });
+      }
+    }
+    result.setProperty('lampCount', lampSites.length);
+    result.setProperty('signCount', signSites.length);
+    result.setProperty('plantedCount', parks.length);
+    result.userData.streetFurnitureSites = [...lampSites, ...signSites].map((p) => ({ x: p.x, y: p.y, z: p.z }));
+    result.userData.parkFootprints = parks;
+    context.logger.info({ lampCount: lampSites.length, signCount: signSites.length, parkCount: parks.length }, 'Safe pedestrian streetscape generated');
     return result;
   },
 });

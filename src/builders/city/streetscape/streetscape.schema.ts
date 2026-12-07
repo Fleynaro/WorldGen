@@ -13,6 +13,11 @@ export const CityStreetscapeInputSchema = schema.object(
       'Road graph that defines safe sidewalks and streetscape alignments.',
       schema.instance(WorldObject, 'A city-roads object with the generated street graph.'),
     ),
+    buildings: schema.optional(
+      'Buildings',
+      'Optional occupied city building collection; parks avoid its actual reserved lots.',
+      schema.instance(WorldObject, 'A generated city-buildings object.'),
+    ),
     seed: schema.field(
       'Seed',
       'Seed used to vary street furniture and planting.',
