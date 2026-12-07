@@ -626,6 +626,7 @@ Repair city generation: roads, bridges and buildings overlap badly in both city 
 - Increased block spacing and sampled frontage centers first, retaining useful lot counts without weakening oriented geometry checks. Validated actual building bounds before placement, added variable-depth foundations, individual occupied lot anchors, corrected rectangular gabled roofs and applied height falloff to office towers.
 - Replaced fake medians and arbitrary sign coordinates with actual dry sidewalk placement and clearance-checked pocket parks. The streetscape receives occupied building envelopes from the composition.
 - Corrected outward-facing fascia, junction paving depth and support walls, continuous paint phase, and added graph/lot regression coverage.
+- Made the selected road graph authoritative for composition metadata, reserved a central skyline landmark, improved stepped tower masses, roof anchors and civic details, and introduced world-aligned procedural asphalt and paving textures.
 - Detailed design and implementation sequence: [city layout rework](city-layout-rework.md).
 
 ### Files
@@ -639,3 +640,5 @@ Repair city generation: roads, bridges and buildings overlap badly in both city 
 - [Streetscape builder](../src/builders/city/streetscape/streetscape.builder.ts), [streetscape schema](../src/builders/city/streetscape/streetscape.schema.ts)
 
 - [City planning tests](../tests/unit/city-plan.test.ts)
+
+- [City settings](../src/builders/city/city.schema.ts), [road settings](../src/builders/city/roads/road-network.schema.ts), [architecture plan](architecture-plan.md)

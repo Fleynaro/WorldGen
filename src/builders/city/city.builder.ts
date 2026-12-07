@@ -7,8 +7,7 @@ import { BaseObjectPropertiesSchema } from '../../core/schema/common';
 import { schema } from '../../core/schema/schema';
 import { CityBuilderInputSchema, type CityBuilderInput } from './city.schema';
 import type { CityPlan } from './city-plan';
-import { getTerrainData } from '../landscape/landscape.builder';
-import { createCityPlan } from './city-plan';
+
 
 const CityPropertiesSchema = BaseObjectPropertiesSchema.extend(
   {
@@ -50,13 +49,24 @@ export const cityBuilder = defineBuilder<CityBuilderInput, WorldObject>({
   inputSchema: CityBuilderInputSchema,
   build(rawInput, context) {
     const input = CityBuilderInputSchema.parse(rawInput, 'city.input');
-    const plan = createCityPlan({
-      seed: input.seed,
-      footprint: Math.min(input.footprint, Number(input.landscape.properties.width) * 0.94),
-      rivers: getTerrainData(input.landscape).rivers,
-      roadComplexity: input.roadComplexity,
-      buildingDensity: input.buildingDensity,
-    });
+    const registry = context.registry;
+    if (!registry) throw new Error('City generation requires a builder registry to resolve its city layers.');
+
+    const roads = registry
+      .resolve({ id: input.roadsBuilderId, builderType: BuilderKind.City, outputType: ObjectKind.CityRoads })
+      .build(
+        {
+          landscape: input.landscape,
+          seed: input.seed,
+          footprint: input.footprint,
+          roadComplexity: input.roadComplexity,
+          bridgeBuilderId: input.roadBridgeBuilderId,
+        },
+        context.child('roads'),
+      );
+    // All layers consume the plan produced by the selected road builder, not a second independent plan.
+    const plan = roads.userData.cityRoadPlan as CityPlan | undefined;
+    if (!plan) throw new TypeError('The selected city road builder did not publish its street plan.');
     const city = new WorldObject({
       id: stableId(context, 'city'),
       objectType: ObjectKind.City,
@@ -78,33 +88,12 @@ export const cityBuilder = defineBuilder<CityBuilderInput, WorldObject>({
     city.userData.cityPlan = plan;
     city.userData.districts = [
       { id: 'downtown', name: 'Downtown', radius: plan.downtownRadius },
-      { id: 'commercial', name: 'Commercial Core', radius: plan.downtownRadius * 1.8 },
-      { id: 'mixed-use', name: 'Mixed Use', radius: plan.downtownRadius * 2.7 },
-      { id: 'residential', name: 'Residential', radius: plan.downtownRadius * 3.4 },
-      { id: 'industrial', name: 'Outer District', radius: plan.footprint * 0.46 },
+      { id: 'commercial', name: 'Commercial Core', radius: plan.downtownRadius * 1.55 },
+      { id: 'mixed-use', name: 'Mixed Use', radius: plan.downtownRadius * 2.1 },
+      { id: 'residential', name: 'Residential', radius: plan.downtownRadius * 2.65 },
+      { id: 'industrial', name: 'Outer District', radius: plan.footprint * 0.49 * Math.SQRT2 },
     ];
-    const registry = context.registry;
-    if (!registry) throw new Error('City generation requires a builder registry to resolve its city layers.');
-
-    const roads = registry
-      .resolve({ id: input.roadsBuilderId, builderType: BuilderKind.City, outputType: ObjectKind.CityRoads })
-      .build(
-        {
-          landscape: input.landscape,
-          seed: input.seed,
-          footprint: input.footprint,
-          roadComplexity: input.roadComplexity,
-          bridgeBuilderId: input.roadBridgeBuilderId,
-        },
-        context.child('roads'),
-      );
     city.add(roads);
-    // Use the actual road builder's graph as the authoritative composition metadata.
-    const renderedPlan = roads.userData.cityRoadPlan as CityPlan | undefined;
-    if (renderedPlan) {
-      city.userData.cityPlan = renderedPlan;
-      city.setProperty('roadCount', renderedPlan.roads.length);
-    }
     const buildings = registry
       .resolve({
         id: input.buildingsBuilderId,

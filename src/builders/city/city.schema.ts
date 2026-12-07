@@ -16,7 +16,7 @@ export const CitySettingsSchema = schema.object(
     ),
     roadComplexity: schema.field(
       'Road complexity',
-      'Controls the number of radial routes, downtown streets, and elevated connectors.',
+      'Controls block spacing and arterial hierarchy while retaining room for buildings.',
       schema.number({ description: 'Street plan complexity.', minimum: 1, maximum: 5, step: 1 }),
     ),
     urbanScale: schema.field(

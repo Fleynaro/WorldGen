@@ -101,7 +101,9 @@ export const cityBuildingPlacementBuilder = defineBuilder<CityBuildingsInput, Wo
     let acceptedLots = 0;
     let rejectedLots = 0;
     const styleCounts = new Map<string, number>();
-    lots.forEach((lot, index) => {
+    // Reserve the nearest suitable downtown site for a landmark before choosing surrounding styles.
+    const orderedLots = [...lots].sort((a, b) => a.distanceToDowntown - b.distanceToDowntown);
+    orderedLots.forEach((lot, index) => {
       // Assess the whole reserved oriented envelope, including facade projections.
       const support = sampleFoundation(
         (x, z) => landscapeHeightAt(input.landscape, x, z),
@@ -121,7 +123,9 @@ export const cityBuildingPlacementBuilder = defineBuilder<CityBuildingsInput, Wo
             )
           : choiceSets[lot.district];
       const availableChoices = candidates.length > 0 ? candidates : choiceSets.residential;
-      const choice = availableChoices[Math.floor(random() * availableChoices.length)]!;
+      const choice = input.urbanScale === 'city' && lot.district === 'downtown' && !styleCounts.has('city.skyscraper')
+        ? choiceSets.downtown[0]!
+        : availableChoices[Math.floor(random() * availableChoices.length)]!;
       const maximumFloors =
         input.urbanScale === 'town' ? Math.min(choice.maximumFloors, 8) : choice.maximumFloors;
       const minimumFloors = Math.min(choice.minimumFloors, maximumFloors);

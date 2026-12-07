@@ -6,7 +6,7 @@ export const CityRoadSettingsSchema = schema.object(
   {
     roadComplexity: schema.field(
       'Road complexity',
-      'Controls the size of the downtown grid, ring roads, and connector ramps.',
+      'Controls the density and hierarchy of the connected street graph.',
       schema.number({ description: 'Street plan complexity.', minimum: 1, maximum: 5, step: 1 }),
     ),
     footprint: schema.field(

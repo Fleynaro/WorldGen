@@ -19,11 +19,37 @@ export type RoadProfile = {
 export const ROAD_SURFACE_OFFSET = 0.10;
 export const SIDEWALK_RISE = 0.13;
 
+/** Small tileable surface grains and paving joints; all road and bridge UVs are world aligned. */
+function roadTexture(paving: boolean): THREE.DataTexture {
+  const size = 64;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const hash = Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663);
+      const noise = ((hash ^ (hash >>> 13)) & 255) / 255;
+      const joint = paving && (x % 32 === 0 || y % 16 === 0);
+      const shade = joint ? 158 : Math.round(208 + noise * 39);
+      const index = (y * size + x) * 4;
+      pixels.set([shade, shade, shade, 255], index);
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, size, size);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export function roadMaterials() {
+  const asphaltMap = roadTexture(false);
+  const pavingMap = roadTexture(true);
   return {
-    asphalt: new THREE.MeshStandardMaterial({ color: '#464a4c', roughness: 0.94 }),
-    sidewalk: new THREE.MeshStandardMaterial({ color: '#b5b2a8', roughness: 0.91 }),
-    junctionPaving: new THREE.MeshStandardMaterial({ color: '#b5b2a8', roughness: 0.91, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+    asphalt: new THREE.MeshStandardMaterial({ color: '#565b5d', map: asphaltMap, roughness: 0.94 }),
+    sidewalk: new THREE.MeshStandardMaterial({ color: '#b5b2a8', map: pavingMap, roughness: 0.91 }),
+    junctionPaving: new THREE.MeshStandardMaterial({ color: '#b5b2a8', map: pavingMap, roughness: 0.91, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
     concrete: new THREE.MeshStandardMaterial({ color: '#8f918b', roughness: 0.88 }),
     white: new THREE.MeshStandardMaterial({ color: '#e8e6d9', roughness: 0.82 }),
     yellow: new THREE.MeshStandardMaterial({ color: '#d9ba55', roughness: 0.82 }),
@@ -40,6 +66,9 @@ export function makeMesh(name: string, positions: number[], indices: number[], m
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
+  const uv: number[] = [];
+  for (let i = 0; i < positions.length; i += 3) uv.push(positions[i]! / 2.5, positions[i + 2]! / 2.5);
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = name;

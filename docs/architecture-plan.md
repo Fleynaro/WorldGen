@@ -70,3 +70,7 @@ The interface, builder descriptions, code comments, and docs use English exclusi
 - Anchor overlays can show otherwise invisible placement/portal regions.
 - Deep copies preserve all object contracts while isolating mutable state.
 - Project-authored UI, identifiers, comments, schema descriptions, and docs are English.
+
+## City spatial contract
+
+The selected road builder publishes the sole authoritative connected street plan and sampled profiles. Lot allocation reserves oriented envelopes against the complete road and river corridors and junctions. Rendering shares road cross-section geometry between ground routes and bridges. Building placement validates actual geometry and publishes occupied lot anchors; streetscape consumes those lots and the dry sidewalk profile. See [city layout rework](city-layout-rework.md) for the design and scope.
