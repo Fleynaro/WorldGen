@@ -216,7 +216,14 @@ function makePreviewCase(builderId: string): PreviewCase {
       return { input: { ...defaultDungeonInput, seed }, fixtures: {} };
     case 'caves.network': {
       const landscape = landscapeBuilder.build(
-        { ...defaultLandscapeInput, seed, width: 240, terrainResolution: 64, riverCount: 0, clearingCount: 1 },
+        {
+          ...defaultLandscapeInput,
+          seed,
+          width: 240,
+          terrainResolution: 64,
+          riverCount: 0,
+          clearingCount: 1,
+        },
         createBuildContext(seed, 'builder-lab-fixture-caves', registry),
       );
       return {
@@ -236,7 +243,10 @@ function makePreviewCase(builderId: string): PreviewCase {
           terrainResolution: 48,
           composition: {
             trails: { builderId: 'trail.network', settings: { ...defaultTrailSettings, trailCount: 2 } },
-            caves: { builderId: 'caves.network', settings: { ...defaultCaveSettings, count: 1, mazeSize: 3 } },
+            caves: {
+              builderId: 'caves.network',
+              settings: { ...defaultCaveSettings, count: 1, mazeSize: 3 },
+            },
             boats: {
               builderId: 'placement.river-boats',
               settings: { ...defaultBoatPlacementSettings, boatCount: 1 },
@@ -520,7 +530,15 @@ function frameObject(object: THREE.Object3D): void {
   const center = lastBounds.getCenter(new THREE.Vector3());
   const radius = Math.max(size.length() / 2, 1);
   const isSky = object instanceof WorldObject && object.metadata.objectType === ObjectKind.Sky;
-  const isSpace = object instanceof WorldObject && [ObjectKind.Starfield, ObjectKind.Planet, ObjectKind.SpaceStation, ObjectKind.Spacecraft, ObjectKind.SpaceScene].some((kind) => kind === object.metadata.objectType);
+  const isSpace =
+    object instanceof WorldObject &&
+    [
+      ObjectKind.Starfield,
+      ObjectKind.Planet,
+      ObjectKind.SpaceStation,
+      ObjectKind.Spacecraft,
+      ObjectKind.SpaceScene,
+    ].some((kind) => kind === object.metadata.objectType);
   renderer.setClearColor(isSpace ? '#03060d' : '#ccd4c7', 1);
   const distance = isSky ? 28 : (radius / Math.sin(THREE.MathUtils.degToRad(19))) * 1.05;
   const target = isSky ? new THREE.Vector3() : center;

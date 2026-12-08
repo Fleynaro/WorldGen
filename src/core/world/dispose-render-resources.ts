@@ -8,7 +8,8 @@ export function disposeRenderResources(root: THREE.Object3D): void {
   root.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
     geometries.add(node.geometry);
-    for (const material of Array.isArray(node.material) ? node.material : [node.material]) materials.add(material);
+    for (const material of Array.isArray(node.material) ? node.material : [node.material])
+      materials.add(material);
     if (node instanceof THREE.InstancedMesh) node.dispose();
   });
   for (const geometry of geometries) geometry.dispose();

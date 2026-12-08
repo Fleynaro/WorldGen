@@ -96,7 +96,17 @@ export class FlightController {
     const boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     const currentGround = terrainHeightAt(this.camera.position.x, this.camera.position.z);
     const underground = currentGround !== undefined && this.camera.position.y < currentGround;
-    const maximumSpeed = this.spaceMode ? (boost ? 450 : 85) : underground ? (boost ? 14 : 7) : (boost ? 86 : 34);
+    const maximumSpeed = this.spaceMode
+      ? boost
+        ? 450
+        : 85
+      : underground
+        ? boost
+          ? 14
+          : 7
+        : boost
+          ? 86
+          : 34;
     if (this.desiredVelocity.lengthSq() > 0) this.desiredVelocity.normalize().multiplyScalar(maximumSpeed);
     this.velocity.lerp(this.desiredVelocity, 1 - Math.exp(-3.5 * delta));
     if (this.desiredVelocity.lengthSq() === 0) this.velocity.multiplyScalar(Math.exp(-2.1 * delta));

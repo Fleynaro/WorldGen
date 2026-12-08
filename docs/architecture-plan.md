@@ -75,7 +75,6 @@ The interface, builder descriptions, code comments, and docs use English exclusi
 
 The selected road builder publishes the sole authoritative connected street plan and sampled profiles. Lot allocation reserves oriented envelopes against the complete road and river corridors and junctions. Rendering shares road cross-section geometry between ground routes and bridges. Building placement validates actual geometry and publishes occupied lot anchors; streetscape consumes those lots and the dry sidewalk profile. See [city layout rework](city-layout-rework.md) for the design and scope.
 
-
 ## Underground volume extension
 
 Landscape composition may now resolve a cave network after trails and houses and before vegetation. The height-field vertex grid remains the surface elevation contract; the cave builder removes only indexed shaft cells and provides an independent sparse 3D air volume and inward-facing shell. Entrance and chamber anchors expose underground content to other builders, while a registered dungeon builder can furnish a chamber. Flight queries the same volume without changing height-only placement semantics. See [the cave builder design](../src/builders/caves/README.md).

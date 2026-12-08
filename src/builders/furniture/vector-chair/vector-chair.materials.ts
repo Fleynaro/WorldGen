@@ -6,7 +6,14 @@ const clamp = THREE.MathUtils.clamp;
 
 // CPU-generated, seed-stable surface maps work in Node as well as the browser.
 // The color map is sRGB; height and roughness maps are linear data.
-function surfaceMaps(seed: number, grain: number, weave: number, wear: number, scale: number, roughness: number) {
+function surfaceMaps(
+  seed: number,
+  grain: number,
+  weave: number,
+  wear: number,
+  scale: number,
+  roughness: number,
+) {
   const size = 128;
   const random = createRandom(seed);
   const albedo = new Uint8Array(size * size * 4);
@@ -14,8 +21,8 @@ function surfaceMaps(seed: number, grain: number, weave: number, wear: number, s
   const rough = new Uint8Array(albedo.length);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const u = 2 * Math.PI * x / size;
-      const v = 2 * Math.PI * y / size;
+      const u = (2 * Math.PI * x) / size;
+      const v = (2 * Math.PI * y) / size;
       const bands = Math.round(8 + scale * 24);
       const wood = Math.sin(bands * u + 1.7 * Math.sin(v * 2) + 0.7 * Math.sin(3 * u + v * 3));
       const fiber = Math.sin(32 * u) * Math.sin(32 * v);
@@ -53,22 +60,33 @@ export function createChairMaterials(p: ChairProfile, seed: number) {
   // A roughness map already contains the requested roughness, so the scalar multiplier is one.
   const frame = new THREE.MeshPhysicalMaterial({
     ...surfaceMaps(seed, p.woodGrain, 0, p.wear, p.grainScale, p.frameRoughness),
-    color: frameColor, metalness: p.frameMetalness, roughness: 1,
-    clearcoat: p.frameCoat * (1 - p.wear * 0.7), clearcoatRoughness: 0.15 + p.wear * 0.65,
+    color: frameColor,
+    metalness: p.frameMetalness,
+    roughness: 1,
+    clearcoat: p.frameCoat * (1 - p.wear * 0.7),
+    clearcoatRoughness: 0.15 + p.wear * 0.65,
     bumpScale: 0.002 + p.woodGrain * 0.012 + p.wear * 0.005,
   });
   const fabric = new THREE.MeshPhysicalMaterial({
     ...surfaceMaps(seed ^ 0x19ac7, 0, p.fabricWeave, p.wear, p.grainScale, p.cushionRoughness),
-    color: cushionColor, roughness: 1, metalness: 0,
-    sheen: p.cushionSheen, sheenColor: cushionColor, sheenRoughness: 0.7,
+    color: cushionColor,
+    roughness: 1,
+    metalness: 0,
+    sheen: p.cushionSheen,
+    sheenColor: cushionColor,
+    sheenRoughness: 0.7,
     bumpScale: 0.001 + p.fabricWeave * 0.005,
   });
   const accent = new THREE.MeshPhysicalMaterial({
-    color: accentColor, metalness: p.accentMetalness,
+    color: accentColor,
+    metalness: p.accentMetalness,
     roughness: clamp(p.accentRoughness + p.wear * 0.25, 0.06, 1),
   });
   const glow = new THREE.MeshStandardMaterial({
-    color: accentColor, emissive: accentColor, emissiveIntensity: p.illumination * 3, roughness: 0.35,
+    color: accentColor,
+    emissive: accentColor,
+    emissiveIntensity: p.illumination * 3,
+    roughness: 0.35,
   });
   return { frame, fabric, accent, glow };
 }

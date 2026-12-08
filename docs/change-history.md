@@ -248,6 +248,26 @@ This log follows the chronological order of the user prompts in the project conv
 - `pnpm build` passed. Vite reported its existing non-blocking warning that the minified JavaScript bundle exceeds 500 kB.
 - `pnpm format` and `pnpm format:check` passed.
 
+## 26. Fix Cave Schema Build Error
+
+### User prompt
+
+> I made changes, but the project does not build. Please fix it.
+
+### Work completed
+
+- Replaced the invalid four-argument `schema.field` call for the dungeon room variant with `schema.optional`, which supports a default value while preserving the inferred union type.
+
+### Files
+
+- [Cave schema](../src/builders/caves/cave.schema.ts)
+- [Change history](change-history.md)
+
+### Verification
+
+- `pnpm build` passed. Vite emitted its non-blocking advisory that the main JavaScript bundle exceeds 500 kB.
+- `pnpm format` and `pnpm format:check` passed.
+
 ## 12. Inspect Logs When Fixing Issues and Clear Them on Startup
 
 ### User prompt
@@ -817,7 +837,6 @@ Create a starship in the same vector-based style as the chair, with ship-specifi
 ### Verification
 
 Source inspection and GitHub integration only. Local git access fails DNS resolution and pnpm is unavailable. Build, formatting, unit tests, Chromium visual suite and screenshot capture have not been executed.
-
 
 ## Woodland cave networks and dungeon ruins
 

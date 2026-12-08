@@ -105,21 +105,35 @@ export const SHIP_VECTOR_VERSION = 1;
 export const SHIP_VECTOR_KEYS = Object.freeze(Object.keys(features) as ShipFeature[]);
 export const SHIP_HIGH_KEYS = Object.freeze(Object.keys(highFeatures) as ShipHighFeature[]);
 export const ShipProfileSchema = schema.object(
-  Object.fromEntries(SHIP_VECTOR_KEYS.map(key => [key, field(features[key][0], features[key][1])])) as Record<ShipFeature, ReturnType<typeof field>>,
+  Object.fromEntries(
+    SHIP_VECTOR_KEYS.map((key) => [key, field(features[key][0], features[key][1])]),
+  ) as Record<ShipFeature, ReturnType<typeof field>>,
   'Versioned normalized spacecraft construction coordinates.',
 );
 export const ShipHighProfileSchema = schema.object(
-  Object.fromEntries(SHIP_HIGH_KEYS.map(key => [key, field(highFeatures[key][0], highFeatures[key][1])])) as Record<ShipHighFeature, ReturnType<typeof field>>,
+  Object.fromEntries(
+    SHIP_HIGH_KEYS.map((key) => [key, field(highFeatures[key][0], highFeatures[key][1])]),
+  ) as Record<ShipHighFeature, ReturnType<typeof field>>,
   'Independent semantic spacecraft coordinates.',
 );
 export type ShipProfile = Infer<typeof ShipProfileSchema>;
 export type ShipHighProfile = Infer<typeof ShipHighProfileSchema>;
-export const defaultShipProfile = ShipProfileSchema.parse(Object.fromEntries(SHIP_VECTOR_KEYS.map(key => [key, features[key][2]])));
-export const defaultShipHighProfile = ShipHighProfileSchema.parse(Object.fromEntries(SHIP_HIGH_KEYS.map(key => [key, 0])));
-export const sampleShipHighProfile: ShipHighProfile = { ...defaultShipHighProfile, capital: 0.85, military: 0.65, armament: 0.7, enginePower: 0.8 };
+export const defaultShipProfile = ShipProfileSchema.parse(
+  Object.fromEntries(SHIP_VECTOR_KEYS.map((key) => [key, features[key][2]])),
+);
+export const defaultShipHighProfile = ShipHighProfileSchema.parse(
+  Object.fromEntries(SHIP_HIGH_KEYS.map((key) => [key, 0])),
+);
+export const sampleShipHighProfile: ShipHighProfile = {
+  ...defaultShipHighProfile,
+  capital: 0.85,
+  military: 0.65,
+  armament: 0.7,
+  enginePower: 0.8,
+};
 export function shipProfileToVector(profile: ShipProfile): Float32Array {
   const parsed = ShipProfileSchema.parse(profile);
-  return Float32Array.from(SHIP_VECTOR_KEYS.map(key => parsed[key]));
+  return Float32Array.from(SHIP_VECTOR_KEYS.map((key) => parsed[key]));
 }
 export function shipProfileFromVector(vector: ArrayLike<number>): ShipProfile {
   if (vector.length !== SHIP_VECTOR_KEYS.length) throw new RangeError('Unexpected spacecraft vector length.');
@@ -127,21 +141,56 @@ export function shipProfileFromVector(vector: ArrayLike<number>): ShipProfile {
 }
 export function shipHighProfileToVector(profile: ShipHighProfile): Float32Array {
   const parsed = ShipHighProfileSchema.parse(profile);
-  return Float32Array.from(SHIP_HIGH_KEYS.map(key => parsed[key]));
+  return Float32Array.from(SHIP_HIGH_KEYS.map((key) => parsed[key]));
 }
 export function shipHighProfileFromVector(vector: ArrayLike<number>): ShipHighProfile {
-  if (vector.length !== SHIP_HIGH_KEYS.length) throw new RangeError('Unexpected spacecraft semantic vector length.');
+  if (vector.length !== SHIP_HIGH_KEYS.length)
+    throw new RangeError('Unexpected spacecraft semantic vector length.');
   return ShipHighProfileSchema.parse(Object.fromEntries(SHIP_HIGH_KEYS.map((key, i) => [key, vector[i]])));
 }
-export const VectorShipInputSchema = BaseBuilderMetadataSchema.extend({
-  useHighProfile: schema.optional('Use high profile', 'Derive and lock the low-level geometry profile.', schema.boolean('Use semantic transformation.'), true),
-  highProfile: schema.optional('High profile', 'Semantic spacecraft coordinates.', ShipHighProfileSchema, sampleShipHighProfile),
-  profile: schema.optional('Feature vector', 'Manual construction coordinates.', ShipProfileSchema, defaultShipProfile),
-}, 'Spacecraft seed and semantic or manual profile.');
+export const VectorShipInputSchema = BaseBuilderMetadataSchema.extend(
+  {
+    useHighProfile: schema.optional(
+      'Use high profile',
+      'Derive and lock the low-level geometry profile.',
+      schema.boolean('Use semantic transformation.'),
+      true,
+    ),
+    highProfile: schema.optional(
+      'High profile',
+      'Semantic spacecraft coordinates.',
+      ShipHighProfileSchema,
+      sampleShipHighProfile,
+    ),
+    profile: schema.optional(
+      'Feature vector',
+      'Manual construction coordinates.',
+      ShipProfileSchema,
+      defaultShipProfile,
+    ),
+  },
+  'Spacecraft seed and semantic or manual profile.',
+);
 export type VectorShipInput = Infer<typeof VectorShipInputSchema>;
-export const VectorShipPropertiesSchema = BaseObjectPropertiesSchema.extend({
-  profile: schema.field('Effective profile', 'Resolved construction coordinates.', ShipProfileSchema),
-  vectorVersion: schema.field('Vector version', 'Profile ABI version.', schema.number({ description: 'Vector version.' })),
-  length: schema.field('Hull length', 'Central hull length in scene units.', schema.number({ description: 'Hull length.' })),
-}, 'Inspectable spacecraft properties.');
-export const defaultVectorShipInput: VectorShipInput = { seed: 42, useHighProfile: true, highProfile: sampleShipHighProfile, profile: defaultShipProfile };
+export const VectorShipPropertiesSchema = BaseObjectPropertiesSchema.extend(
+  {
+    profile: schema.field('Effective profile', 'Resolved construction coordinates.', ShipProfileSchema),
+    vectorVersion: schema.field(
+      'Vector version',
+      'Profile ABI version.',
+      schema.number({ description: 'Vector version.' }),
+    ),
+    length: schema.field(
+      'Hull length',
+      'Central hull length in scene units.',
+      schema.number({ description: 'Hull length.' }),
+    ),
+  },
+  'Inspectable spacecraft properties.',
+);
+export const defaultVectorShipInput: VectorShipInput = {
+  seed: 42,
+  useHighProfile: true,
+  highProfile: sampleShipHighProfile,
+  profile: defaultShipProfile,
+};

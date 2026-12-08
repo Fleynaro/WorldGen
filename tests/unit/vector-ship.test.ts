@@ -2,11 +2,20 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createBuildContext } from '../../src/core/builders/build-context';
 import { disposeRenderResources } from '../../src/core/world/dispose-render-resources';
-import { buildVectorShip, vectorShipBuilder } from '../../src/builders/space/ships/vector-ship/vector-ship.builder';
+import {
+  buildVectorShip,
+  vectorShipBuilder,
+} from '../../src/builders/space/ships/vector-ship/vector-ship.builder';
 import { deriveShipProfile } from '../../src/builders/space/ships/vector-ship/vector-ship.high-profile';
 import {
-  defaultShipHighProfile, defaultShipProfile, SHIP_HIGH_KEYS, SHIP_VECTOR_KEYS,
-  shipHighProfileFromVector, shipHighProfileToVector, shipProfileFromVector, shipProfileToVector,
+  defaultShipHighProfile,
+  defaultShipProfile,
+  SHIP_HIGH_KEYS,
+  SHIP_VECTOR_KEYS,
+  shipHighProfileFromVector,
+  shipHighProfileToVector,
+  shipProfileFromVector,
+  shipProfileToVector,
   type ShipProfile,
 } from '../../src/builders/space/ships/vector-ship/vector-ship.schema';
 
@@ -53,15 +62,21 @@ describe('Vector spacecraft', () => {
   it('uses the resolved low profile, not the stale manual input', () => {
     const highProfile = { ...defaultShipHighProfile, cargo: 1, enginePower: 1 };
     const effective = deriveShipProfile(highProfile);
-    const automatic = vectorShipBuilder.build({ seed: 42, useHighProfile: true, highProfile, profile: defaultShipProfile }, context());
-    const manual = vectorShipBuilder.build({ seed: 42, useHighProfile: false, highProfile, profile: defaultShipProfile }, context());
+    const automatic = vectorShipBuilder.build(
+      { seed: 42, useHighProfile: true, highProfile, profile: defaultShipProfile },
+      context(),
+    );
+    const manual = vectorShipBuilder.build(
+      { seed: 42, useHighProfile: false, highProfile, profile: defaultShipProfile },
+      context(),
+    );
     try {
       expect(automatic.properties.profile).toEqual(effective);
       expect(manual.properties.profile).toEqual(defaultShipProfile);
       expect(automatic.getObjectByName('vector-ship:cargo-container')).toBeDefined();
       expect(automatic.getObjectByName('vector-ship:turret-body')).toBeUndefined();
       expect(manual.getObjectByName('vector-ship:turret-body')).toBeDefined();
-      expect(automatic.anchors.some(anchor => anchor.tags.includes('engine'))).toBe(true);
+      expect(automatic.anchors.some((anchor) => anchor.tags.includes('engine'))).toBe(true);
     } finally {
       disposeRenderResources(automatic);
       disposeRenderResources(manual);
@@ -84,12 +99,13 @@ describe('Vector spacecraft', () => {
         expect(bounds.isEmpty()).toBe(false);
         expect([...bounds.min.toArray(), ...bounds.max.toArray()].every(Number.isFinite)).toBe(true);
         expect(root.getObjectByName('vector-ship:primary-hull')).toBeDefined();
-        root.traverse(node => {
+        root.traverse((node) => {
           if (!(node instanceof THREE.Mesh)) return;
           const positions = node.geometry.getAttribute('position');
           expect(positions.count).toBeGreaterThan(0);
           expect(Array.from(positions.array).every(Number.isFinite)).toBe(true);
-          if (node instanceof THREE.InstancedMesh) expect(Array.from(node.instanceMatrix.array).every(Number.isFinite)).toBe(true);
+          if (node instanceof THREE.InstancedMesh)
+            expect(Array.from(node.instanceMatrix.array).every(Number.isFinite)).toBe(true);
         });
       } finally {
         disposeRenderResources(root);

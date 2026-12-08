@@ -9,7 +9,10 @@ import { disposeRenderResources } from '../../src/core/world/dispose-render-reso
 import { fbm } from '../../src/builders/space/space-common';
 import { starfieldBuilder } from '../../src/builders/space/starfield/starfield.builder';
 import { endorBuilder } from '../../src/builders/space/planets/endor/endor.builder';
-import { deathStarBuilder, deathStarSurfaceRadius } from '../../src/builders/space/stations/death-star/death-star.builder';
+import {
+  deathStarBuilder,
+  deathStarSurfaceRadius,
+} from '../../src/builders/space/stations/death-star/death-star.builder';
 import { starDestroyerBuilder } from '../../src/builders/space/ships/star-destroyer/star-destroyer.builder';
 import { starWarsSpaceBuilder } from '../../src/builders/space/scene/star-wars.builder';
 import { WorldProfileSchema, LandscapeProfileSchema } from '../../src/world/world-profile';
@@ -51,7 +54,10 @@ describe('Star Wars space profile', () => {
       expect(root.metadata.objectType).toBe(ObjectKind.SpaceScene);
       const objects = root.children.filter((child): child is WorldObject => child instanceof WorldObject);
       expect(objects.map((child) => child.metadata.objectType)).toEqual([
-        ObjectKind.Starfield, ObjectKind.Planet, ObjectKind.SpaceStation, ObjectKind.Spacecraft,
+        ObjectKind.Starfield,
+        ObjectKind.Planet,
+        ObjectKind.SpaceStation,
+        ObjectKind.Spacecraft,
       ]);
       expect(root.getObjectByName('destroyer:primary-wedge')).toBeInstanceOf(THREE.Mesh);
       expect(root.getObjectByName('death-star:raised-armor')).toBeInstanceOf(THREE.InstancedMesh);

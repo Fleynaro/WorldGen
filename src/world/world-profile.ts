@@ -7,7 +7,10 @@ export const LandscapeProfileSchema = schema.enum(
 
 export type LandscapeProfile = import('../core/schema/schema').Infer<typeof LandscapeProfileSchema>;
 
-export const WorldProfileSchema = schema.enum([...LandscapeProfileSchema.values, 'star-wars-space'] as const, 'Starting world-generation profile selected in the editor.');
+export const WorldProfileSchema = schema.enum(
+  [...LandscapeProfileSchema.values, 'star-wars-space'] as const,
+  'Starting world-generation profile selected in the editor.',
+);
 
 export type WorldProfile = import('../core/schema/schema').Infer<typeof WorldProfileSchema>;
 

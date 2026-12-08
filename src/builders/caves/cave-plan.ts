@@ -12,13 +12,23 @@ export const decodeCell = (key: string): [number, number, number] => {
 };
 
 /** First construct a spanning tree, then add optional loops. No room is isolated. */
-export function createCavePlan(random: RandomSource, size: number, spacing: number, depth: number, top: number, x: number, z: number, loopDensity: number, includeDungeon = true): CavePlan {
+export function createCavePlan(
+  random: RandomSource,
+  size: number,
+  spacing: number,
+  depth: number,
+  top: number,
+  x: number,
+  z: number,
+  loopDensity: number,
+  includeDungeon = true,
+): CavePlan {
   size = Math.round(size);
   const middle = Math.floor(size / 2);
   const entrance = middle * size + middle;
   const chambers: Chamber[] = Array.from({ length: size * size }, (_, i) => ({
     center: [
-      x + (i % size - middle) * spacing + (i === entrance ? 0 : random.range(-1.1, 1.1)),
+      x + ((i % size) - middle) * spacing + (i === entrance ? 0 : random.range(-1.1, 1.1)),
       top - depth - random.range(0, 5),
       z + (Math.floor(i / size) - middle) * spacing + (i === entrance ? 0 : random.range(-1.1, 1.1)),
     ],
@@ -54,8 +64,7 @@ export function createCavePlan(random: RandomSource, size: number, spacing: numb
     stack.push(b);
   }
   for (let a = 0; a < chambers.length; a++)
-    for (const b of neighbors(a))
-      if (a < b && random.next() < loopDensity) add(a, b);
+    for (const b of neighbors(a)) if (a < b && random.next() < loopDensity) add(a, b);
   if (includeDungeon) {
     // Select a connected group at the end of a long route, not isolated decorative rooms.
     const links = Array.from({ length: chambers.length }, () => [] as number[]);
@@ -112,7 +121,14 @@ export function volumeCells(volume: CaveVolume): Set<string> {
 }
 
 /** Rasterize only the bounding boxes of rooms and passages, not the entire world. */
-export function rasterizeCave(plan: CavePlan, originX: number, originZ: number, top: number, step: number, shaftCells: number): CaveVolume {
+export function rasterizeCave(
+  plan: CavePlan,
+  originX: number,
+  originZ: number,
+  top: number,
+  step: number,
+  shaftCells: number,
+): CaveVolume {
   const cells = new Set<string>();
   const masonryCells = new Set<string>();
   function capsule(a: Point, b: Point, radius: number, room = false, masonry = false): void {
@@ -132,25 +148,28 @@ export function rasterizeCave(plan: CavePlan, originX: number, originZ: number, 
           const px = originX + (x + 0.5) * step;
           const py = top + (y + 0.5) * step;
           const pz = originZ + (z + 0.5) * step;
-          const t = length2 ? Math.max(0, Math.min(1, ((px-a[0])*dx+(py-a[1])*dy+(pz-a[2])*dz)/length2)) : 0;
-          const distance = Math.hypot(px-a[0]-dx*t, py-a[1]-dy*t, pz-a[2]-dz*t);
+          const t = length2
+            ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy + (pz - a[2]) * dz) / length2))
+            : 0;
+          const distance = Math.hypot(px - a[0] - dx * t, py - a[1] - dy * t, pz - a[2] - dz * t);
           // The small continuous perturbation preserves a generous connected core.
           const noise = 0.28 * Math.sin(px * 0.81 + py * 0.48) * Math.cos(pz * 0.73 - py * 0.31);
           const horizontalDistance = room
-            ? Math.max(Math.abs(px-a[0]), Math.abs(pz-a[2]))
-            : Math.hypot(px-a[0]-dx*t,pz-a[2]-dz*t);
+            ? Math.max(Math.abs(px - a[0]), Math.abs(pz - a[2]))
+            : Math.hypot(px - a[0] - dx * t, pz - a[2] - dz * t);
           const inside = masonry
-            ? horizontalDistance < radius * 0.78 && py >= a[1]-2.8 && py <= a[1]+3
+            ? horizontalDistance < radius * 0.78 && py >= a[1] - 2.8 && py <= a[1] + 3
             : distance < radius + noise && (!room || py > a[1] - radius * 0.72);
           if (inside) {
-            const key = cellKey(x,y,z);
+            const key = cellKey(x, y, z);
             cells.add(key);
             if (masonry) masonryCells.add(key);
           }
         }
   }
-  for (const chamber of plan.chambers) capsule(chamber.center, chamber.center, chamber.radius, true, chamber.dungeon);
-  for (const [a,b] of plan.passages) {
+  for (const chamber of plan.chambers)
+    capsule(chamber.center, chamber.center, chamber.radius, true, chamber.dungeon);
+  for (const [a, b] of plan.passages) {
     const start = plan.chambers[a]!.center;
     const end = plan.chambers[b]!.center;
     if (plan.chambers[a]!.dungeon && plan.chambers[b]!.dungeon) {
@@ -158,7 +177,11 @@ export function rasterizeCave(plan: CavePlan, originX: number, originZ: number, 
       continue;
     }
     // Bend the tunnel halfway between rooms rather than extruding a straight corridor.
-    const middle: Point = [(start[0]+end[0])/2 + (end[2]-start[2])*0.12, (start[1]+end[1])/2 - 0.65, (start[2]+end[2])/2 - (end[0]-start[0])*0.12];
+    const middle: Point = [
+      (start[0] + end[0]) / 2 + (end[2] - start[2]) * 0.12,
+      (start[1] + end[1]) / 2 - 0.65,
+      (start[2] + end[2]) / 2 - (end[0] - start[0]) * 0.12,
+    ];
     capsule(start, middle, 2.55);
     capsule(middle, end, 2.55);
   }
@@ -166,28 +189,54 @@ export function rasterizeCave(plan: CavePlan, originX: number, originZ: number, 
   const bottom = Math.floor((entranceY - top) / step);
   // The opening is an exact rectangle on the existing terrain grid.
   for (let y = bottom; y < 0; y++)
-    for (let z = 0; z < shaftCells; z++)
-      for (let x = 0; x < shaftCells; x++) cells.add(cellKey(x,y,z));
-  const volume = { originX, originZ, top, step, shaftCells, cells: [...cells], masonryCells: [...masonryCells] };
+    for (let z = 0; z < shaftCells; z++) for (let x = 0; x < shaftCells; x++) cells.add(cellKey(x, y, z));
+  const volume = {
+    originX,
+    originZ,
+    top,
+    step,
+    shaftCells,
+    cells: [...cells],
+    masonryCells: [...masonryCells],
+  };
   cellCache.set(volume, cells);
   return volume;
 }
 
 export function insideOpening(volume: CaveVolume, x: number, z: number, margin = 0): boolean {
   const width = volume.shaftCells * volume.step;
-  return x >= volume.originX + margin && x <= volume.originX + width - margin &&
-    z >= volume.originZ + margin && z <= volume.originZ + width - margin;
+  return (
+    x >= volume.originX + margin &&
+    x <= volume.originX + width - margin &&
+    z >= volume.originZ + margin &&
+    z <= volume.originZ + width - margin
+  );
 }
 
 /** The upper shaft is stretched to the original terrain rim, including its slope. */
 export function shaftWorldY(volume: CaveVolume, gridY: number, surface: number): number {
   const base = volume.top - SHAFT_STRETCH * volume.step;
   if (gridY < -SHAFT_STRETCH) return volume.top + gridY * volume.step;
-  return base + (surface - base) * (gridY + SHAFT_STRETCH) / SHAFT_STRETCH;
+  return base + ((surface - base) * (gridY + SHAFT_STRETCH)) / SHAFT_STRETCH;
 }
 
-export function containsCavePoint(volume: CaveVolume, x: number, y: number, z: number, surface: number): boolean {
+export function containsCavePoint(
+  volume: CaveVolume,
+  x: number,
+  y: number,
+  z: number,
+  surface: number,
+): boolean {
   const base = volume.top - SHAFT_STRETCH * volume.step;
-  const gridY = y < base ? (y-volume.top)/volume.step : -SHAFT_STRETCH + (y-base)*SHAFT_STRETCH/(surface-base);
-  return volumeCells(volume).has(cellKey(Math.floor((x-volume.originX)/volume.step), Math.floor(gridY), Math.floor((z-volume.originZ)/volume.step)));
+  const gridY =
+    y < base
+      ? (y - volume.top) / volume.step
+      : -SHAFT_STRETCH + ((y - base) * SHAFT_STRETCH) / (surface - base);
+  return volumeCells(volume).has(
+    cellKey(
+      Math.floor((x - volume.originX) / volume.step),
+      Math.floor(gridY),
+      Math.floor((z - volume.originZ) / volume.step),
+    ),
+  );
 }

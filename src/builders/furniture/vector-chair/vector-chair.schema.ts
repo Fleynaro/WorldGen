@@ -67,7 +67,11 @@ const features = {
   seatOutline: ['Seat outline', 'Rectangular to elliptical footprint.', 0],
   seatSlats: ['Seat slats', 'Solid surface to separated wooden or metal slats when unpadded.', 0],
   apron: ['Seat apron', 'Exposed seat edge to deep supporting skirt.', 0.05],
-  supportExtension: ['Alternative support', '0–0.2 original base; then tripod, rocker, crossed frame, or slab sides.', 0],
+  supportExtension: [
+    'Alternative support',
+    '0–0.2 original base; then tripod, rocker, crossed frame, or slab sides.',
+    0,
+  ],
   backOutline: ['Back outline', 'Rectangular to shield-shaped, rounded silhouette.', 0],
   backWing: ['Back wings', 'Flat shoulders to deep forward-curved wings.', 0],
   backSplit: ['Back segmentation', 'Continuous panel to separated lumbar and shoulder panels.', 0],
@@ -87,10 +91,12 @@ function normalizedField(label: string, description: string) {
 }
 
 const chairProfileFields = schema.object(
-  Object.fromEntries(CHAIR_VECTOR_KEYS.map((key) => {
-    const [label, description] = features[key];
-    return [key, normalizedField(label, description)];
-  })) as Record<ChairFeature, ReturnType<typeof normalizedField>>,
+  Object.fromEntries(
+    CHAIR_VECTOR_KEYS.map((key) => {
+      const [label, description] = features[key];
+      return [key, normalizedField(label, description)];
+    }),
+  ) as Record<ChairFeature, ReturnType<typeof normalizedField>>,
   'Version 2 normalized chair feature vector, exposed as named coordinates for editing.',
 );
 
@@ -116,7 +122,9 @@ export const defaultChairProfile: ChairProfile = ChairProfileSchema.parse(
 export function chairProfileFromVector(vector: ArrayLike<number>): ChairProfile {
   if (vector.length !== CHAIR_VECTOR_KEYS.length && vector.length !== V1_LENGTH)
     throw new RangeError('Unexpected chair vector length.');
-  return ChairProfileSchema.parse(Object.fromEntries(CHAIR_VECTOR_KEYS.slice(0, vector.length).map((key, index) => [key, vector[index]])));
+  return ChairProfileSchema.parse(
+    Object.fromEntries(CHAIR_VECTOR_KEYS.slice(0, vector.length).map((key, index) => [key, vector[index]])),
+  );
 }
 
 export function chairProfileToVector(profile: ChairProfile): Float32Array {
@@ -126,10 +134,96 @@ export function chairProfileToVector(profile: ChairProfile): Float32Array {
 
 // Presets are only example coordinates, not separate geometry implementations.
 export const chairProfileExamples = {
-  rustic: { ...defaultChairProfile, seatPadding: 0, backPadding: 0, backTopology: 0.35, legRoundness: 0.08, legThickness: 0.55, woodGrain: 0.95, wear: 0.72, handmade: 0.75, ornamentation: 0, trimAmount: 0, frameCoat: 0 },
-  throne: { ...defaultChairProfile, crest: 0.9, carving: 0.9, apron: 0.65, backOutline: 0.65, armEnclosure: 0.48, seatWidth: 0.65, backHeight: 0.95, backWidth: 0.76, backCrown: 0.94, legTurning: 0.92, legCurve: 0.55, armPresence: 0.95, armPadding: 0.7, seatPadding: 0.85, backPadding: 0.8, tufting: 0.86, ornamentation: 0.95, trimAmount: 0.95, piping: 0.8, cushionHue: 0.98, cushionSaturation: 0.8, cushionLightness: 0.28, accentLightness: 0.64 },
-  futuristic: { ...defaultChairProfile, seatOutline: 0.75, backOutline: 0.8, backWing: 0.8, backSplit: 0.8, armEnclosure: 0.7, panelDetail: 0.9, armPresence: 0.9, baseTopology: 0.6, backTopology: 0.95, backWrap: 0.85, backLean: 0.65, seatRoundness: 0.9, seatDish: 0.72, seatThickness: 0.1, frameHue: 0.58, frameSaturation: 0.1, frameLightness: 0.28, frameMetalness: 0.8, frameCoat: 0.85, woodGrain: 0, ornamentation: 0, trimAmount: 0.7, illumination: 0.9, accentHue: 0.51, accentSaturation: 0.9, cushionHue: 0.6, cushionLightness: 0.18, fabricWeave: 0.15 },
-  office: { ...defaultChairProfile, baseTopology: 0.77, backTopology: 0.95, backHeight: 0.72, armPresence: 0.85, armPadding: 0.6, backWrap: 0.62, frameSaturation: 0.04, frameLightness: 0.19, frameMetalness: 0.35, woodGrain: 0, seatPadding: 0.75, backPadding: 0.65, cushionSaturation: 0.05, cushionLightness: 0.22, ornamentation: 0, trimAmount: 0 },
+  rustic: {
+    ...defaultChairProfile,
+    seatPadding: 0,
+    backPadding: 0,
+    backTopology: 0.35,
+    legRoundness: 0.08,
+    legThickness: 0.55,
+    woodGrain: 0.95,
+    wear: 0.72,
+    handmade: 0.75,
+    ornamentation: 0,
+    trimAmount: 0,
+    frameCoat: 0,
+  },
+  throne: {
+    ...defaultChairProfile,
+    crest: 0.9,
+    carving: 0.9,
+    apron: 0.65,
+    backOutline: 0.65,
+    armEnclosure: 0.48,
+    seatWidth: 0.65,
+    backHeight: 0.95,
+    backWidth: 0.76,
+    backCrown: 0.94,
+    legTurning: 0.92,
+    legCurve: 0.55,
+    armPresence: 0.95,
+    armPadding: 0.7,
+    seatPadding: 0.85,
+    backPadding: 0.8,
+    tufting: 0.86,
+    ornamentation: 0.95,
+    trimAmount: 0.95,
+    piping: 0.8,
+    cushionHue: 0.98,
+    cushionSaturation: 0.8,
+    cushionLightness: 0.28,
+    accentLightness: 0.64,
+  },
+  futuristic: {
+    ...defaultChairProfile,
+    seatOutline: 0.75,
+    backOutline: 0.8,
+    backWing: 0.8,
+    backSplit: 0.8,
+    armEnclosure: 0.7,
+    panelDetail: 0.9,
+    armPresence: 0.9,
+    baseTopology: 0.6,
+    backTopology: 0.95,
+    backWrap: 0.85,
+    backLean: 0.65,
+    seatRoundness: 0.9,
+    seatDish: 0.72,
+    seatThickness: 0.1,
+    frameHue: 0.58,
+    frameSaturation: 0.1,
+    frameLightness: 0.28,
+    frameMetalness: 0.8,
+    frameCoat: 0.85,
+    woodGrain: 0,
+    ornamentation: 0,
+    trimAmount: 0.7,
+    illumination: 0.9,
+    accentHue: 0.51,
+    accentSaturation: 0.9,
+    cushionHue: 0.6,
+    cushionLightness: 0.18,
+    fabricWeave: 0.15,
+  },
+  office: {
+    ...defaultChairProfile,
+    baseTopology: 0.77,
+    backTopology: 0.95,
+    backHeight: 0.72,
+    armPresence: 0.85,
+    armPadding: 0.6,
+    backWrap: 0.62,
+    frameSaturation: 0.04,
+    frameLightness: 0.19,
+    frameMetalness: 0.35,
+    woodGrain: 0,
+    seatPadding: 0.75,
+    backPadding: 0.65,
+    cushionSaturation: 0.05,
+    cushionLightness: 0.22,
+    ornamentation: 0,
+    trimAmount: 0,
+  },
 } satisfies Record<string, ChairProfile>;
 
 const highFeatures = {
@@ -153,36 +247,69 @@ const highFeatures = {
 export type ChairHighFeature = keyof typeof highFeatures;
 export const CHAIR_HIGH_KEYS = Object.freeze(Object.keys(highFeatures) as ChairHighFeature[]);
 export const ChairHighProfileSchema = schema.object(
-  Object.fromEntries(CHAIR_HIGH_KEYS.map(key => [key, normalizedField(highFeatures[key][0], highFeatures[key][1])])) as Record<ChairHighFeature, ReturnType<typeof normalizedField>>,
+  Object.fromEntries(
+    CHAIR_HIGH_KEYS.map((key) => [key, normalizedField(highFeatures[key][0], highFeatures[key][1])]),
+  ) as Record<ChairHighFeature, ReturnType<typeof normalizedField>>,
   'Independent high-level semantic chair coordinates.',
 );
 export type ChairHighProfile = Infer<typeof ChairHighProfileSchema>;
 export const defaultChairHighProfile: ChairHighProfile = ChairHighProfileSchema.parse(
-  Object.fromEntries(CHAIR_HIGH_KEYS.map(key => [key, 0])),
+  Object.fromEntries(CHAIR_HIGH_KEYS.map((key) => [key, 0])),
 );
 
 export function chairHighProfileToVector(profile: ChairHighProfile): Float32Array {
   const parsed = ChairHighProfileSchema.parse(profile);
-  return Float32Array.from(CHAIR_HIGH_KEYS.map(key => parsed[key]));
+  return Float32Array.from(CHAIR_HIGH_KEYS.map((key) => parsed[key]));
 }
 
 export function chairHighProfileFromVector(vector: ArrayLike<number>): ChairHighProfile {
-  if (vector.length !== CHAIR_HIGH_KEYS.length) throw new RangeError('Unexpected high profile vector length.');
+  if (vector.length !== CHAIR_HIGH_KEYS.length)
+    throw new RangeError('Unexpected high profile vector length.');
   return ChairHighProfileSchema.parse(
     Object.fromEntries(CHAIR_HIGH_KEYS.map((key, index) => [key, vector[index]])),
   );
 }
 
-export const VectorChairInputSchema = BaseBuilderMetadataSchema.extend({
-  useHighProfile: schema.optional('Use high profile', 'Derive low-level coordinates from semantic sliders; disable direct low-level editing.', schema.boolean('Enable semantic profile transformation.'), false),
-  highProfile: schema.optional('High profile', 'High-level style and context coordinates.', ChairHighProfileSchema, defaultChairHighProfile),
-  profile: schema.optional('Feature vector', 'Normalized chair-specific coordinates.', ChairProfileSchema, chairProfileExamples.throne),
-}, 'Seed and normalized chair feature profile.');
+export const VectorChairInputSchema = BaseBuilderMetadataSchema.extend(
+  {
+    useHighProfile: schema.optional(
+      'Use high profile',
+      'Derive low-level coordinates from semantic sliders; disable direct low-level editing.',
+      schema.boolean('Enable semantic profile transformation.'),
+      false,
+    ),
+    highProfile: schema.optional(
+      'High profile',
+      'High-level style and context coordinates.',
+      ChairHighProfileSchema,
+      defaultChairHighProfile,
+    ),
+    profile: schema.optional(
+      'Feature vector',
+      'Normalized chair-specific coordinates.',
+      ChairProfileSchema,
+      chairProfileExamples.throne,
+    ),
+  },
+  'Seed and normalized chair feature profile.',
+);
 export type VectorChairInput = Infer<typeof VectorChairInputSchema>;
 
-export const VectorChairPropertiesSchema = BaseObjectPropertiesSchema.extend({
-  profile: schema.field('Feature vector', 'Effective normalized coordinates.', ChairProfileSchema),
-  vectorVersion: schema.field('Vector version', 'Coordinate layout version.', schema.number({ description: 'Version of the vector ABI.' })),
-}, 'Inspectable vector chair properties.');
+export const VectorChairPropertiesSchema = BaseObjectPropertiesSchema.extend(
+  {
+    profile: schema.field('Feature vector', 'Effective normalized coordinates.', ChairProfileSchema),
+    vectorVersion: schema.field(
+      'Vector version',
+      'Coordinate layout version.',
+      schema.number({ description: 'Version of the vector ABI.' }),
+    ),
+  },
+  'Inspectable vector chair properties.',
+);
 
-export const defaultVectorChairInput: VectorChairInput = { seed: 1, profile: chairProfileExamples.throne, useHighProfile: false, highProfile: defaultChairHighProfile };
+export const defaultVectorChairInput: VectorChairInput = {
+  seed: 1,
+  profile: chairProfileExamples.throne,
+  useHighProfile: false,
+  highProfile: defaultChairHighProfile,
+};

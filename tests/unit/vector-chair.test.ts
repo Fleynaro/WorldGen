@@ -2,10 +2,19 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createBuildContext } from '../../src/core/builders/build-context';
 import { disposeRenderResources } from '../../src/core/world/dispose-render-resources';
-import { buildVectorChair, vectorChairBuilder } from '../../src/builders/furniture/vector-chair/vector-chair.builder';
 import {
-  CHAIR_VECTOR_KEYS, chairProfileExamples, chairProfileFromVector, chairProfileToVector,
-  defaultChairProfile, defaultChairHighProfile, CHAIR_HIGH_KEYS, type ChairProfile,
+  buildVectorChair,
+  vectorChairBuilder,
+} from '../../src/builders/furniture/vector-chair/vector-chair.builder';
+import {
+  CHAIR_VECTOR_KEYS,
+  chairProfileExamples,
+  chairProfileFromVector,
+  chairProfileToVector,
+  defaultChairProfile,
+  defaultChairHighProfile,
+  CHAIR_HIGH_KEYS,
+  type ChairProfile,
 } from '../../src/builders/furniture/vector-chair/vector-chair.schema';
 
 import { deriveChairProfile } from '../../src/builders/furniture/vector-chair/vector-chair.high-profile';
@@ -35,8 +44,8 @@ describe('Normalized chair generation', () => {
   it('produces different support constructions and finite geometry across the full coordinate range', () => {
     const cases: ChairProfile[] = [
       ...Object.values(chairProfileExamples),
-      ...CHAIR_HIGH_KEYS.map(key => deriveChairProfile({ ...defaultChairHighProfile, [key]: 1 })),
-      ...[0.3, 0.5, 0.7, 0.9].map(supportExtension => ({ ...defaultChairProfile, supportExtension })),
+      ...CHAIR_HIGH_KEYS.map((key) => deriveChairProfile({ ...defaultChairHighProfile, [key]: 1 })),
+      ...[0.3, 0.5, 0.7, 0.9].map((supportExtension) => ({ ...defaultChairProfile, supportExtension })),
       ...Array.from({ length: 6 }, (_, i) => ({ ...defaultChairProfile, baseTopology: (i + 0.5) / 6 })),
       ...Array.from({ length: 4 }, (_, i) => ({ ...defaultChairProfile, backTopology: (i + 0.5) / 4 })),
       chairProfileFromVector(new Float32Array(CHAIR_VECTOR_KEYS.length)),
@@ -51,12 +60,16 @@ describe('Normalized chair generation', () => {
         expect([...bounds.min.toArray(), ...bounds.max.toArray()].every(Number.isFinite)).toBe(true);
         expect(bounds.min.y).toBeGreaterThan(-0.08);
         expect(root.anchors).toHaveLength(1);
-        root.traverse(node => {
+        root.traverse((node) => {
           if (!(node instanceof THREE.Mesh)) return;
           const positions = node.geometry.getAttribute('position');
           expect(positions.count).toBeGreaterThan(0);
           expect(Array.from(positions.array).every(Number.isFinite)).toBe(true);
-          if (['leg', 'tube-base', 'pedestal', 'star-spoke', 'plinth'].some(name => node.name === 'vector-chair:' + name))
+          if (
+            ['leg', 'tube-base', 'pedestal', 'star-spoke', 'plinth'].some(
+              (name) => node.name === 'vector-chair:' + name,
+            )
+          )
             supportNames.add(node.name);
         });
       } finally {
@@ -77,11 +90,18 @@ describe('Normalized chair generation', () => {
     expect(hybrid.crest).toBeGreaterThan(0.5);
     expect(hybrid.panelDetail).toBeGreaterThan(0.5);
     for (const key of CHAIR_HIGH_KEYS)
-      expect(deriveChairProfile({ ...defaultChairHighProfile, [key]: 1 }))
-        .not.toEqual(deriveChairProfile(defaultChairHighProfile));
+      expect(deriveChairProfile({ ...defaultChairHighProfile, [key]: 1 })).not.toEqual(
+        deriveChairProfile(defaultChairHighProfile),
+      );
     const highProfile = { ...defaultChairHighProfile, sciFi: 1 };
-    const high = vectorChairBuilder.build({ seed: 42, useHighProfile: true, highProfile, profile: poor }, context());
-    const manual = vectorChairBuilder.build({ seed: 42, useHighProfile: false, highProfile, profile: poor }, context());
+    const high = vectorChairBuilder.build(
+      { seed: 42, useHighProfile: true, highProfile, profile: poor },
+      context(),
+    );
+    const manual = vectorChairBuilder.build(
+      { seed: 42, useHighProfile: false, highProfile, profile: poor },
+      context(),
+    );
     try {
       expect(high.properties.profile).toEqual(sciFi);
       expect(manual.properties.profile).toEqual(poor);
@@ -104,8 +124,11 @@ describe('Normalized chair generation', () => {
     const signature = (root: THREE.Object3D) => {
       const mesh = root.getObjectByName('vector-chair:leg') as THREE.Mesh;
       const material = mesh.material as THREE.MeshPhysicalMaterial;
-      return { position: mesh.position.toArray(), vertices: Array.from(mesh.geometry.getAttribute('position').array),
-        texture: Array.from((material.map as THREE.DataTexture).image.data as Uint8Array) };
+      return {
+        position: mesh.position.toArray(),
+        vertices: Array.from(mesh.geometry.getAttribute('position').array),
+        texture: Array.from((material.map as THREE.DataTexture).image.data as Uint8Array),
+      };
     };
     try {
       expect(signature(a)).toEqual(signature(b));

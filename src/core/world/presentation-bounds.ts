@@ -4,7 +4,9 @@ import * as THREE from 'three';
 export function presentationBounds(root: THREE.Object3D): THREE.Box3 {
   root.updateWorldMatrix(true, true);
   let hasBackdrop = false;
-  root.traverse((node) => { if (node.userData.isSpaceBackdrop) hasBackdrop = true; });
+  root.traverse((node) => {
+    if (node.userData.isSpaceBackdrop) hasBackdrop = true;
+  });
   if (!hasBackdrop) return new THREE.Box3().setFromObject(root);
   const result = new THREE.Box3();
   root.traverse((node) => {
@@ -14,7 +16,8 @@ export function presentationBounds(root: THREE.Object3D): THREE.Box3 {
       if (node.boundingBox) result.union(node.boundingBox.clone().applyMatrix4(node.matrixWorld));
     } else {
       if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
-      if (node.geometry.boundingBox) result.union(node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld));
+      if (node.geometry.boundingBox)
+        result.union(node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld));
     }
   });
   if (result.isEmpty()) return new THREE.Box3().setFromObject(root);

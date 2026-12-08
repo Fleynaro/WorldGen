@@ -417,7 +417,7 @@ export function setupModelGallery(registry: BuilderRegistry): void {
     const inputEditor = entry.builder.inputEditor;
     const refreshers: Array<() => void> = [];
     const syncControls = (): void => {
-      if (inputEditor) refreshers.forEach(refresh => refresh());
+      if (inputEditor) refreshers.forEach((refresh) => refresh());
     };
     const fields = describeFields(
       entry.builder.inputSchema as import('../core/schema/schema').ObjectSchema<FieldMap>,
@@ -435,7 +435,8 @@ export function setupModelGallery(registry: BuilderRegistry): void {
         group.className = 'model-control-group';
         group.dataset.fieldPath = path.join('.');
         if (path.length === 1)
-          group.open = path[0] === 'interiorLayout' || (inputEditor?.initiallyExpanded?.includes(path[0]!) ?? false);
+          group.open =
+            path[0] === 'interiorLayout' || (inputEditor?.initiallyExpanded?.includes(path[0]!) ?? false);
         const heading = document.createElement('summary');
         heading.textContent = field.label;
         const children = document.createElement('div');
@@ -481,7 +482,8 @@ export function setupModelGallery(registry: BuilderRegistry): void {
           // Update derived values in place without replacing the slider being dragged.
           if (!readOnly && !wasReadOnly) return;
           const next = getPath(selectedInput, path);
-          if (element instanceof HTMLInputElement && element.type === 'checkbox') element.checked = Boolean(next);
+          if (element instanceof HTMLInputElement && element.type === 'checkbox')
+            element.checked = Boolean(next);
           else element.value = String(next ?? '');
           if (output) {
             output.value = element.value;

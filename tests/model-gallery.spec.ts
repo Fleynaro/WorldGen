@@ -55,7 +55,7 @@ test('model library discovers registered builders and edits schema controls live
 });
 
 test('vector chair high profile locks low controls and updates their effective values', async ({ page }) => {
-  await page.route(/https?:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, route => route.abort());
+  await page.route(/https?:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, (route) => route.abort());
   await page.goto('/');
   await expect(page.locator('#buildStatus')).toContainText('WORLD READY', { timeout: 30_000 });
   await page.locator('#showModelsButton').click();
@@ -72,7 +72,7 @@ test('vector chair high profile locks low controls and updates their effective v
   await toggle.check();
   await expect(sciFi).toBeEnabled();
   await expect(detail).toBeDisabled();
-  await sciFi.evaluate(element => {
+  await sciFi.evaluate((element) => {
     const slider = element as HTMLInputElement;
     slider.value = '1';
     slider.dispatchEvent(new Event('input', { bubbles: true }));
@@ -86,7 +86,7 @@ test('vector chair high profile locks low controls and updates their effective v
 });
 
 test('vector starship supports semantic controls and a manual derived profile', async ({ page }) => {
-  await page.route(/https?:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, route => route.abort());
+  await page.route(/https?:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, (route) => route.abort());
   await page.goto('/');
   await expect(page.locator('#buildStatus')).toContainText('WORLD READY', { timeout: 30_000 });
   await page.locator('#showModelsButton').click();
@@ -100,7 +100,7 @@ test('vector starship supports semantic controls and a manual derived profile', 
   await expect(toggle).toBeChecked();
   await expect(power).toBeEnabled();
   await expect(engine).toBeDisabled();
-  await power.evaluate(element => {
+  await power.evaluate((element) => {
     const slider = element as HTMLInputElement;
     slider.value = '1';
     slider.dispatchEvent(new Event('input', { bubbles: true }));

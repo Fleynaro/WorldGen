@@ -124,7 +124,11 @@ const compositionSchema = schema.object(
               outputType: ObjectKind.Cave,
             }),
           ),
-          settings: schema.field('Cave settings', 'Parameters for underground topology and ruins.', CaveSettingsSchema),
+          settings: schema.field(
+            'Cave settings',
+            'Parameters for underground topology and ruins.',
+            CaveSettingsSchema,
+          ),
         },
         'Optional underground cave composition.',
       ),

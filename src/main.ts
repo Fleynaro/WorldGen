@@ -193,9 +193,18 @@ function regenerate(): void {
       const profile = worldProfileSelect.value as WorldProfile;
       let nextWorld: WorldObject;
       if (profile === 'star-wars-space') {
-        nextWorld = registry.resolve({ id: 'world.star-wars-space', outputType: ObjectKind.SpaceScene }).build({
-          ...defaultStarWarsSpaceInput, seed, endorRadius: Number(endorRadius.value), stationRadius: Number(stationRadius.value), shipLength: Number(shipLength.value),
-        }, createBuildContext(seed, 'world', registry));
+        nextWorld = registry
+          .resolve({ id: 'world.star-wars-space', outputType: ObjectKind.SpaceScene })
+          .build(
+            {
+              ...defaultStarWarsSpaceInput,
+              seed,
+              endorRadius: Number(endorRadius.value),
+              stationRadius: Number(stationRadius.value),
+              shipLength: Number(shipLength.value),
+            },
+            createBuildContext(seed, 'world', registry),
+          );
       } else {
         const defaults = createDefaultWorldInput(
           seed,
@@ -267,10 +276,16 @@ function regenerate(): void {
           ...defaults,
           composition,
         };
-        const builder = registry.resolve({ id: 'world.landscape-composer', outputType: ObjectKind.Landscape });
+        const builder = registry.resolve({
+          id: 'world.landscape-composer',
+          outputType: ObjectKind.Landscape,
+        });
         nextWorld = builder.build(input, createBuildContext(seed, 'world', registry));
         nextWorld.add(
-          skyBuilder.build({ ...defaultSkyInput, seed }, createBuildContext(seed, 'environment-sky', registry)),
+          skyBuilder.build(
+            { ...defaultSkyInput, seed },
+            createBuildContext(seed, 'environment-sky', registry),
+          ),
         );
         nextWorld.add(
           cloudsBuilder.build(
@@ -290,7 +305,10 @@ function regenerate(): void {
       editor.scene.add(activeWorld);
       flight.setSpaceMode(isSpace);
       if (isSpace) {
-        const pose = nextWorld.userData.presentationCamera as { position: [number, number, number]; target: [number, number, number] };
+        const pose = nextWorld.userData.presentationCamera as {
+          position: [number, number, number];
+          target: [number, number, number];
+        };
         editor.camera.position.set(...pose.position);
         editor.camera.lookAt(...pose.target);
       } else if (wasSpace) {
@@ -350,7 +368,8 @@ function toggleFlight(): void {
 function exploreCaves(): void {
   if (!activeWorld || activeWorld.metadata.objectType !== ObjectKind.Landscape) return;
   const cave = activeWorld.children.find(
-    (child): child is WorldObject => child instanceof WorldObject && child.metadata.objectType === ObjectKind.Cave,
+    (child): child is WorldObject =>
+      child instanceof WorldObject && child.metadata.objectType === ObjectKind.Cave,
   );
   const plan = (cave?.userData.cavePlans as CavePlan[] | undefined)?.[0];
   if (!plan) {
@@ -476,9 +495,11 @@ function updateProfileControls(profile: WorldProfile): void {
   citySettings.hidden = profile !== 'small-town' && profile !== 'city';
   const descriptions: Record<WorldProfile, string> = {
     'open-meadow': 'A quiet open landscape with gentle terrain and broad grassy clearings.',
-    'woodland-retreat': 'A quiet woodland with trails, cottages, rivers, and explorable underground cave networks.',
+    'woodland-retreat':
+      'A quiet woodland with trails, cottages, rivers, and explorable underground cave networks.',
     'small-town': 'A compact, low-rise town with curving streets, homes, shops, and civic places.',
-    'star-wars-space': 'A cinematic orbital encounter with Endor, the Death Star and an Imperial Star Destroyer.',
+    'star-wars-space':
+      'A cinematic orbital encounter with Endor, the Death Star and an Imperial Star Destroyer.',
     city: 'A layered metropolitan skyline with rings, boulevards, interchanges, bridges, and varied districts.',
   };
   profileDescription.textContent = descriptions[profile];
@@ -526,12 +547,13 @@ function animate(timestamp: number): void {
   const hasCaves = landscape && getCaveVolumes(landscape).length > 0;
   flight.update(
     delta,
-    (x, z) => landscape ? landscapeHeightAt(landscape, x, z) : undefined,
+    (x, z) => (landscape ? landscapeHeightAt(landscape, x, z) : undefined),
     landscape && hasCaves ? (from, to) => resolveCaveFlight(landscape, from, to) : undefined,
   );
   const camera = editor.camera.position;
   caveLight.position.copy(camera);
-  caveLight.intensity = landscape && hasCaves && camera.y < landscapeHeightAt(landscape, camera.x, camera.z) ? 75 : 0;
+  caveLight.intensity =
+    landscape && hasCaves && camera.y < landscapeHeightAt(landscape, camera.x, camera.z) ? 75 : 0;
   if (!document.querySelector('dialog[open]')) editor.render(delta);
 }
 requestAnimationFrame(animate);
