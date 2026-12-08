@@ -129,3 +129,23 @@ describe('resident terrain geometry and lifecycle', () => {
     disposeRenderResources(stream.root);
   });
 });
+
+it('never publishes an orphan city port in small districts with two meanders', () => {
+  for (const width of [300, 480, 580]) {
+    const input = { ...defaultLandscapeInput, width, riverCount: 2 };
+    const make = (x: number, z: number) => createStreamingCityPlan({
+      seed: chunkSeed(input.seed, { x, z }), footprint: 400, roadComplexity: 3, buildingDensity: 0.65,
+      rivers: streamRivers(input, { x, z }),
+    }, width, { x, z }, input.seed);
+    const edge = (plan: ReturnType<typeof make>, x: number) =>
+      plan.junctions.filter((p) => p.streamBoundary && p.x === x).map((p) => p.z).sort((a, b) => a - b);
+    for (let x = -3; x <= 3; x++) {
+      for (let z = -3; z <= 3; z++) {
+        const east = edge(make(x, z), width / 2);
+        const west = edge(make(x + 1, z), -width / 2);
+        expect(east.length).toBeGreaterThanOrEqual(2);
+        expect(east).toEqual(west);
+      }
+    }
+  }
+});

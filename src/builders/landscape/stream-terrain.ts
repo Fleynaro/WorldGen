@@ -3,7 +3,7 @@ import { chunkSeed, type ChunkAddress } from '../../world/chunk-address';
 import type { LandscapeInput } from './landscape.schema';
 
 type Mountain = { x: number; z: number; strength: number; radius: number };
-type River = { points: { x: number; z: number }[]; width: number };
+type River = { points: { x: number; z: number }[]; width: number; streamBounds: { minZ: number; maxZ: number } };
 
 // The halo is a planning input, not a rendered neighbor. It makes the same mountain
 // contribute to either side of a seam without generating the neighboring chunk.
@@ -47,7 +47,12 @@ export function streamRivers(input: LandscapeInput, address: ChunkAddress): Rive
         z: lane + amplitude * (Math.sin(worldX / 105 + phase) + 0.24 * Math.sin(worldX / 43 + phase2)),
       });
     }
-    result.push({ points, width: input.riverWidth });
+    result.push({
+      points,
+      width: input.riverWidth,
+      // The entire infinite meander fits this envelope, not just its current sample window.
+      streamBounds: { minZ: lane - amplitude * 1.24, maxZ: lane + amplitude * 1.24 },
+    });
   }
   return result;
 }

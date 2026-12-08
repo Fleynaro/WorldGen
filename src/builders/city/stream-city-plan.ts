@@ -27,6 +27,14 @@ export function createStreamingCityPlan(
   const rivers = options.rivers ?? [];
   const available = (p: CityPoint) =>
     rivers.every((r) => distanceToPolyline(p, r.points) > r.width * 0.8 + JUNCTION_CLEARANCE);
+  // A seam port must lead to an actual street on both sides. Restrict east/west
+  // through-lanes to corridors outside the full river envelope, including the
+  // interior junction warp. A locally dry endpoint alone can otherwise be orphaned.
+  const throughLane = (z: number) => rivers.every((r) => {
+    if (!r.streamBounds) return false;
+    const margin = r.width * 0.8 + JUNCTION_CLEARANCE + spacing * 0.045;
+    return z < r.streamBounds.minZ - margin || z > r.streamBounds.maxZ + margin;
+  });
   const roads: CityRoadRoute[] = [];
   const junctions = new Map<string, CityPoint>();
   const roadClassAt = (line: number) =>
@@ -72,7 +80,8 @@ export function createStreamingCityPlan(
         : { x: lane, z: side * half, streamBoundary: true };
       const interior = nodes.map((row, index) => horizontal ? nodes[line]![index]! : row[line]!);
       const start = port(-1), end = port(1);
-      const ordered = [start, ...interior, end].filter(available);
+      const ports = !horizontal || throughLane(lane);
+      const ordered = (ports ? [start, ...interior, end] : interior).filter(available);
       for (let i = 1; i < ordered.length; i++) addRoute(horizontal, line, ordered[i - 1]!, ordered[i]!);
     }
   }

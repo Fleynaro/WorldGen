@@ -893,3 +893,5 @@ Verification: added deterministic coordinate, mountain, river, and city-port uni
 Additional streaming work: cooperative staged generation, radius-zero boundary prefetch, detached partial-job cancellation and disposal, seam-geometry and residency regression tests. Also changed [builder registry](../src/core/builders/builder-registry.ts) and [boat placement](../src/builders/boats/placement/boat-placement.builder.ts). Tests remain unexecuted in this environment.
 
 Urban refinement: replaced the initial district connectors with a common multi-port street lattice and world-coordinate zoning. Tuned urban tile size and bounded river height queries to their local sample windows. Updated seam tests to cover multiple roads, both coordinate axes, and zoning. Changed [city composition](../src/builders/city/city.builder.ts).
+
+Fixed an orphan-port case found by standalone numeric seam checks on 300-unit districts with two rivers. River corridors now publish their full meander envelope; east/west through-lanes must clear that envelope on both sides. Added a regression test over negative and positive coordinates.

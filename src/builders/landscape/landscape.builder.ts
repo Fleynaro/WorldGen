@@ -230,7 +230,11 @@ export type LandscapeComposerInput = import('../../core/schema/schema').Infer<
 export type TerrainData = {
   readonly mountainCenters: readonly { x: number; z: number; strength: number; radius: number }[];
   readonly clearings: readonly { x: number; z: number; radius: number }[];
-  readonly rivers: readonly { points: readonly { x: number; z: number }[]; width: number }[];
+  readonly rivers: readonly {
+    points: readonly { x: number; z: number }[];
+    width: number;
+    streamBounds?: { readonly minZ: number; readonly maxZ: number };
+  }[];
   readonly waterLevel: number;
   readonly streamAddress?: ChunkAddress;
 };

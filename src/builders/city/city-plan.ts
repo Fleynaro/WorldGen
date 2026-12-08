@@ -71,7 +71,11 @@ function makeRandom(seed: number): () => number {
   };
 }
 
-export type RiverCorridor = { readonly points: readonly CityPoint[]; readonly width: number };
+export type RiverCorridor = {
+  readonly points: readonly CityPoint[];
+  readonly width: number;
+  readonly streamBounds?: { readonly minZ: number; readonly maxZ: number };
+};
 
 /** A single warped grid gives every street a real junction and leaves usable blocks.
  * Both axes use the same smooth transform, so neighboring edges cannot cross off-node.
