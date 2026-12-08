@@ -1,4 +1,5 @@
 import type { Logger } from 'pino';
+import type { ChunkAddress } from '../../world/chunk-address';
 import { createScopedLogger } from '../logging/logger';
 
 export type RandomSource = {
@@ -33,6 +34,7 @@ export type BuildContext = {
   readonly namespace: string;
   readonly registry?: BuilderRegistry;
   readonly logger: Logger;
+  readonly chunk?: ChunkAddress;
   child(namespace: string): BuildContext;
 };
 
@@ -40,6 +42,7 @@ export function createBuildContext(
   seed: number,
   namespace = 'world',
   registry?: BuilderRegistry,
+  chunk?: ChunkAddress,
 ): BuildContext {
   const salt = [...namespace].reduce(
     (hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619),
@@ -50,12 +53,14 @@ export function createBuildContext(
     random: createRandom(salt),
     namespace,
     registry,
+    ...(chunk ? { chunk } : {}),
     logger: createScopedLogger({ namespace, seed: salt >>> 0 }),
     child(childNamespace) {
       return createBuildContext(
         salt ^ hashString(childNamespace),
         `${namespace}/${childNamespace}`,
         registry,
+        chunk,
       );
     },
   };

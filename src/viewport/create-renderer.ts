@@ -7,6 +7,7 @@ export type WorldRenderer = {
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
   setWorldRoot(root: THREE.Object3D | undefined): void;
+  setTerrainViewDistance(radius: number, chunkSize: number): void;
   resize(): void;
   render(delta: number): void;
   dispose(): void;
@@ -43,7 +44,10 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
   sunlight.shadow.bias = -0.00015;
   sunlight.shadow.normalBias = 0.025;
   scene.add(sunlight);
+  scene.add(sunlight.target);
   let skyParent: THREE.Object3D | undefined;
+  let cloudParent: THREE.Object3D | undefined;
+  let isSpace = false;
   let driftingObjects: THREE.Object3D[] = [];
 
   const resize = () => {
@@ -61,6 +65,8 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
     setWorldRoot(root) {
       // Orbital scenes use a directional sun and very little ambient fill, without terrestrial fog.
       const space = root instanceof WorldObject && root.metadata.objectType === ObjectKind.SpaceScene;
+      isSpace = space;
+      sunlight.target.position.set(0, 0, 0);
       scene.background = new THREE.Color(space ? '#010308' : '#bed0ca');
       scene.fog = space ? null : new THREE.FogExp2('#bed0ca', 0.0017);
       ambient.intensity = space ? 0.28 : 2.6;
@@ -72,14 +78,29 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
       camera.far = space ? 12000 : 1400;
       camera.updateProjectionMatrix();
       skyParent = root?.getObjectByName('world:sky-dome')?.parent ?? undefined;
+      cloudParent = root?.children.find((object) => object instanceof WorldObject && object.metadata.objectType === ObjectKind.Clouds);
       driftingObjects = [];
       root?.traverse((object) => {
         if (object.userData.drift !== undefined && !object.userData.isAnchorDebug)
           driftingObjects.push(object);
       });
     },
+    setTerrainViewDistance(radius, chunkSize) {
+      const distance = Math.max(350, (radius + 0.5) * chunkSize);
+      camera.far = Math.max(1400, distance * 2.5);
+      camera.updateProjectionMatrix();
+      if (scene.fog instanceof THREE.FogExp2) scene.fog.density = 1.7 / distance;
+    },
     resize,
     render(delta) {
+      if (!isSpace) {
+        sunlight.target.position.set(camera.position.x, 0, camera.position.z);
+        sunlight.position.copy(sunlight.target.position).add(new THREE.Vector3(-145, 175, 120));
+        if (cloudParent) {
+          cloudParent.position.x = camera.position.x;
+          cloudParent.position.z = camera.position.z;
+        }
+      }
       if (skyParent) skyParent.position.copy(camera.position);
       for (const object of driftingObjects) {
         if (!object.parent) continue;

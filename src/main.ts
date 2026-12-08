@@ -11,6 +11,7 @@ import { SelectionController } from './viewport/selection-controller';
 import { renderObjectInspector, renderWorldOverview, type InspectorElements } from './ui/inspector';
 import { defaultStarWarsSpaceInput } from './builders/space/scene/star-wars.schema';
 import { createDefaultWorldInput } from './world/default-world';
+import { ChunkStream } from './world/chunk-stream';
 import type { WorldProfile } from './world/world-profile';
 import { landscapeHeightAt } from './builders/landscape/landscape.builder';
 import { getCaveVolumes, resolveCaveFlight } from './builders/caves/cave-access';
@@ -38,6 +39,9 @@ const worldProfileSelect = get<HTMLSelectElement>('#worldProfileSelect');
 const profileDescription = get<HTMLElement>('#profileDescription');
 const natureSettings = get<HTMLElement>('#natureSettings');
 const citySettings = get<HTMLElement>('#citySettings');
+const streamSettings = get<HTMLElement>('#streamSettings');
+const renderDistance = get<HTMLInputElement>('#renderDistance');
+const chunkCounter = get<HTMLElement>('#chunkCounter');
 const spaceSettings = get<HTMLElement>('#spaceSettings');
 const endorRadius = get<HTMLInputElement>('#endorRadius');
 const stationRadius = get<HTMLInputElement>('#stationRadius');
@@ -78,6 +82,7 @@ const caveLight = new THREE.PointLight('#fff0d6', 0, 19, 2);
 editor.scene.add(caveLight);
 const anchors = new AnchorDebugLayer(editor.scene);
 let activeWorld: WorldObject | undefined;
+let stream: ChunkStream | undefined;
 let selectedObject: WorldObject | undefined;
 let selectionOutline: THREE.Group | undefined;
 let selectedAnchorId: string | undefined;
@@ -192,6 +197,7 @@ function regenerate(): void {
       seedInput.value = String(seed);
       const profile = worldProfileSelect.value as WorldProfile;
       let nextWorld: WorldObject;
+      let nextStream: ChunkStream | undefined;
       if (profile === 'star-wars-space') {
         nextWorld = registry
           .resolve({ id: 'world.star-wars-space', outputType: ObjectKind.SpaceScene })
@@ -276,11 +282,14 @@ function regenerate(): void {
           ...defaults,
           composition,
         };
-        const builder = registry.resolve({
-          id: 'world.landscape-composer',
-          outputType: ObjectKind.Landscape,
+        nextStream = new ChunkStream(input, registry, (chunk) => {
+          for (let node: THREE.Object3D | null = selectedObject ?? null; node; node = node.parent) {
+            if (node === chunk) { setSelection(undefined); break; }
+          }
         });
-        nextWorld = builder.build(input, createBuildContext(seed, 'world', registry));
+        nextStream.setRenderDistance(Number(renderDistance.value));
+        nextStream.update(0, 0);
+        nextWorld = nextStream.root;
         nextWorld.add(
           skyBuilder.build(
             { ...defaultSkyInput, seed },
@@ -294,8 +303,10 @@ function regenerate(): void {
           ),
         );
       }
-      const wasSpace = activeWorld?.metadata.objectType === ObjectKind.SpaceScene;
       const isSpace = nextWorld.metadata.objectType === ObjectKind.SpaceScene;
+      setSelection(undefined);
+      stream?.close();
+      stream = nextStream;
       if (activeWorld) {
         editor.scene.remove(activeWorld);
         disposeObjectTree(activeWorld);
@@ -304,6 +315,9 @@ function regenerate(): void {
       editor.setWorldRoot(activeWorld);
       editor.scene.add(activeWorld);
       flight.setSpaceMode(isSpace);
+      flight.setStreamingMode(stream !== undefined);
+      chunkCounter.textContent = stream ? String(stream.loadedCount) + ' CHUNKS' : '';
+      if (stream) editor.setTerrainViewDistance(Number(renderDistance.value), 640);
       if (isSpace) {
         const pose = nextWorld.userData.presentationCamera as {
           position: [number, number, number];
@@ -311,7 +325,7 @@ function regenerate(): void {
         };
         editor.camera.position.set(...pose.position);
         editor.camera.lookAt(...pose.target);
-      } else if (wasSpace) {
+      } else {
         editor.camera.position.set(28, 88, 142);
         editor.camera.lookAt(0, 0, 0);
       }
@@ -343,7 +357,7 @@ function toggleFlight(): void {
   }
   if (!activeWorld) return;
   // Enter free flight from the current orbital camera instead of teleporting to a ground origin.
-  if (activeWorld.metadata.objectType === ObjectKind.SpaceScene) {
+  if (stream || activeWorld.metadata.objectType === ObjectKind.SpaceScene) {
     const position = editor.camera.position.clone();
     flight.enter(position, position.clone().add(editor.camera.getWorldDirection(new THREE.Vector3())));
     return;
@@ -366,6 +380,14 @@ function toggleFlight(): void {
 }
 
 function exploreCaves(): void {
+  if (stream) {
+    const entrance = stream.caveEntrance(editor.camera.position.x, editor.camera.position.z);
+    if (entrance) {
+      flight.enter(entrance.position, entrance.target);
+      showToast('Explore with WASD. Space ascends; Q descends.');
+    } else showToast('No cave entrance is loaded nearby.');
+    return;
+  }
   if (!activeWorld || activeWorld.metadata.objectType !== ObjectKind.Landscape) return;
   const cave = activeWorld.children.find(
     (child): child is WorldObject =>
@@ -488,7 +510,14 @@ for (const input of [endorRadius, stationRadius, shipLength]) {
   input.addEventListener('input', () => syncRangeOutput(input, '#' + input.id + 'Value'));
 }
 
+renderDistance.addEventListener('input', () => {
+  syncRangeOutput(renderDistance, '#renderDistanceValue');
+  stream?.setRenderDistance(Number(renderDistance.value));
+  if (stream) editor.setTerrainViewDistance(Number(renderDistance.value), 640);
+});
+
 function updateProfileControls(profile: WorldProfile): void {
+  streamSettings.hidden = profile === 'star-wars-space';
   natureSettings.hidden = profile !== 'woodland-retreat';
   spaceSettings.hidden = profile !== 'star-wars-space';
   seasonSelect.disabled = profile === 'star-wars-space';
@@ -543,22 +572,32 @@ function animate(timestamp: number): void {
   requestAnimationFrame(animate);
   frameTimer.update(timestamp);
   const delta = Math.min(frameTimer.getDelta(), 0.05);
-  const landscape = activeWorld?.metadata.objectType === ObjectKind.Landscape ? activeWorld : undefined;
+  const landscape = !stream && activeWorld?.metadata.objectType === ObjectKind.Landscape ? activeWorld : undefined;
   const hasCaves = landscape && getCaveVolumes(landscape).length > 0;
   flight.update(
     delta,
-    (x, z) => (landscape ? landscapeHeightAt(landscape, x, z) : undefined),
-    landscape && hasCaves ? (from, to) => resolveCaveFlight(landscape, from, to) : undefined,
+    (x, z) => stream ? stream.heightAt(x, z) : landscape ? landscapeHeightAt(landscape, x, z) : undefined,
+    stream ? (from, to) => stream!.resolveFlight(from, to) : landscape && hasCaves ? (from, to) => resolveCaveFlight(landscape, from, to) : undefined,
   );
   const camera = editor.camera.position;
+  if (stream) {
+    if (!document.querySelector('dialog[open]') && stream.update(camera.x, camera.z)) {
+      objectCounter.textContent = countWorldObjects(activeWorld) + ' OBJECTS';
+      if (!selectedObject) renderWorldOverview(inspectorElements, registry, countWorldObjects(activeWorld));
+      anchors.rebuild(activeWorld, anchors.isEnabled ? selectedObject : undefined, selectedAnchorId);
+    }
+    chunkCounter.textContent = stream.loadedCount + ' CHUNKS' + (stream.pendingCount ? ' / ' + stream.pendingCount + ' QUEUED' : '');
+  }
   caveLight.position.copy(camera);
-  caveLight.intensity =
-    landscape && hasCaves && camera.y < landscapeHeightAt(landscape, camera.x, camera.z) ? 75 : 0;
+  const ground = stream ? stream.heightAt(camera.x, camera.z) : landscape && hasCaves ? landscapeHeightAt(landscape, camera.x, camera.z) : undefined;
+  caveLight.intensity = ground !== undefined && camera.y < ground ? 75 : 0;
   if (!document.querySelector('dialog[open]')) editor.render(delta);
 }
 requestAnimationFrame(animate);
 
 window.addEventListener('beforeunload', () => {
+  stream?.close();
+  if (activeWorld) disposeObjectTree(activeWorld);
   frameTimer.dispose();
   flight.dispose();
   selection.dispose();

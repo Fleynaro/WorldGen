@@ -878,3 +878,14 @@ Add normal procedural caves and dungeons to terrain with rivers, with Minecraft-
 ### Verification
 
 Source inspection and GitHub integration. A standalone execution of the cave-plan algorithm with TypeScript annotations removed checked six-neighbor air connectivity and chamber reachability across 36 seed/maze-size/voxel-step combinations (594,034 total air cells, no failures). Local GitHub DNS access is unavailable and pnpm is not installed; the production build, formatting, Vitest and Chromium visual suite have not been run in this environment. No screenshots were generated.
+
+
+## 2026-12-08 — Incremental chunk generation
+
+Request: Generate and stream chunks as the viewer moves, with a configurable render distance and continuous rivers and cities across newly generated neighbors.
+
+Implementation: coordinate-addressed generation, bounded residency, terrain and river planning halos, shared city boundary ports, flight and editor integration. See [streaming design](chunk-streaming.md).
+
+Changed files: [src/core/builders/build-context.ts](../src/core/builders/build-context.ts), [src/builders/landscape/landscape.builder.ts](../src/builders/landscape/landscape.builder.ts), [src/builders/city/city-plan.ts](../src/builders/city/city-plan.ts), [src/builders/city/roads/road-network.builder.ts](../src/builders/city/roads/road-network.builder.ts), [src/main.ts](../src/main.ts), [index.html](../index.html), [src/viewport/flight-controller.ts](../src/viewport/flight-controller.ts), [src/viewport/create-renderer.ts](../src/viewport/create-renderer.ts), [src/builders/forest/forest.builder.ts](../src/builders/forest/forest.builder.ts), [src/builders/grass/grass.builder.ts](../src/builders/grass/grass.builder.ts), [docs/architecture-plan.md](../docs/architecture-plan.md), [src/world/chunk-address.ts](../src/world/chunk-address.ts), [src/builders/landscape/stream-terrain.ts](../src/builders/landscape/stream-terrain.ts), [src/builders/city/stream-city-plan.ts](../src/builders/city/stream-city-plan.ts), [src/world/chunk-stream.ts](../src/world/chunk-stream.ts), [tests/unit/chunk-stream.test.ts](../tests/unit/chunk-stream.test.ts), [docs/chunk-streaming.md](../docs/chunk-streaming.md).
+
+Verification: added deterministic coordinate, mountain, river, and city-port unit tests. Local build, formatter, unit and visual tests could not be executed in the connector environment; verification remains required.

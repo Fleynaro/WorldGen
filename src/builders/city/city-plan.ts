@@ -9,7 +9,12 @@ import {
   samplePolyline,
 } from './city-geometry';
 
-export type CityPoint = { readonly x: number; readonly z: number; readonly elevationOffset?: number };
+export type CityPoint = {
+  readonly x: number;
+  readonly z: number;
+  readonly elevationOffset?: number;
+  readonly streamBoundary?: boolean;
+};
 export type CityRoadClass = 'highway' | 'boulevard' | 'avenue' | 'local';
 export type CityDistrict = 'downtown' | 'commercial' | 'mixed-use' | 'residential' | 'industrial';
 

@@ -34,6 +34,7 @@ import {
   type RoadSample,
 } from './road-surface';
 import { CityRoadNetworkInputSchema, type CityRoadNetworkInput } from './road-network.schema';
+import { connectCityChunk } from '../stream-city-plan';
 
 const CityRoadPropertiesSchema = BaseObjectPropertiesSchema.extend(
   {
@@ -87,11 +88,15 @@ function buildProfile(
   const lengths = polylineLengths(route.points);
   const length = lengths.at(-1)!;
   const trim = Math.min(JUNCTION_TRIM, length * 0.32);
-  const usable = length - trim * 2;
+  const startPort = route.points[0]!.streamBoundary;
+  const endPort = route.points.at(-1)!.streamBoundary;
+  const startTrim = startPort ? 0 : trim;
+  const endTrim = endPort ? 0 : trim;
+  const usable = length - startTrim - endTrim;
   const count = Math.max(2, Math.ceil(usable / 1.8));
   const rivers = getTerrainData(landscape).rivers;
   const samples: RoadSample[] = Array.from({ length: count + 1 }, (_, i) => {
-    const distance = trim + (i / count) * usable;
+    const distance = startTrim + (i / count) * usable;
     const p = samplePolyline(route.points, lengths, distance);
     const before = samplePolyline(route.points, lengths, Math.max(0, distance - 0.8));
     const after = samplePolyline(route.points, lengths, Math.min(length, distance + 0.8));
@@ -99,7 +104,7 @@ function buildProfile(
     const normalX = -(after.z - before.z) / norm;
     const normalZ = (after.x - before.x) / norm;
     const ground = groundAcross(landscape, p, normalX, normalZ, roadHalfWidth(route));
-    const fade = Math.min(1, (Math.min(i, count - i) * usable) / count / 4);
+    const fade = Math.min(1, startPort ? 1 : i * usable / count / 4, endPort ? 1 : (count - i) * usable / count / 4);
     return {
       x: p.x,
       z: p.z,
@@ -302,13 +307,14 @@ export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldO
   build(rawInput, context) {
     const input = CityRoadNetworkInputSchema.parse(rawInput, 'city-roads.input');
     const landscape = input.landscape;
-    const plan: CityPlan = createCityPlan({
+    const localPlan: CityPlan = createCityPlan({
       seed: input.seed,
       footprint: Math.min(input.footprint, Number(landscape.properties.width) * 0.94),
       roadComplexity: input.roadComplexity,
       buildingDensity: 0.75,
       rivers: getTerrainData(landscape).rivers,
     });
+    const plan = context.chunk ? connectCityChunk(localPlan, Number(landscape.properties.width)) : localPlan;
     const roadNetwork = new WorldObject({
       id: stableId(context, 'city-roads'),
       objectType: ObjectKind.CityRoads,
@@ -334,6 +340,8 @@ export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldO
               elevation,
               landscapeHeightAt(landscape, point.x + x, point.z + z) + ROAD_SURFACE_OFFSET,
             );
+        // City terrain is low-relief; a shared elevated port cannot be raised by local grading.
+        if (point.streamBoundary) elevation = Math.max(elevation, 6);
         return [pointKey(point), { point, arms: [], elevation }];
       }),
     );
@@ -405,9 +413,9 @@ export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldO
       }
       addDry(cursor, samples.length - 1);
     }
-    Array.from(junctions.values()).forEach((junction, index) =>
-      addJunction(roadNetwork, landscape, junction, materials, index),
-    );
+    Array.from(junctions.values()).forEach((junction, index) => {
+      if (!junction.point.streamBoundary) addJunction(roadNetwork, landscape, junction, materials, index);
+    });
     roadNetwork.userData.cityRoadPlan = plan;
     roadNetwork.userData.cityRoadProfiles = profiles;
     roadNetwork.setProperty('bridgeCount', bridgeCount);

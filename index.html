@@ -26,7 +26,7 @@
         </a>
         <div class="top-center">
           <span class="live-dot"></span><span id="buildStatus">WORLD READY</span
-          ><span class="top-divider"></span><span id="objectCounter">0 OBJECTS</span>
+          ><span class="top-divider"></span><span id="objectCounter">0 OBJECTS</span><span id="chunkCounter" aria-live="off"></span>
         </div>
         <div class="top-actions">
           <button
@@ -97,6 +97,13 @@
             <option value="autumn">Autumn</option>
             <option value="winter">Winter</option></select
           ><span>⌄</span>
+        </div>
+        <div id="streamSettings">
+          <div class="rail-separator"></div>
+          <label class="range-label" for="renderDistance">
+            <span>RENDER DISTANCE (CHUNKS)</span><output id="renderDistanceValue">1</output>
+          </label>
+          <input id="renderDistance" class="range-input" type="range" min="0" max="2" step="1" value="1" />
         </div>
         <div id="spaceSettings" hidden>
           <div class="rail-separator"></div>

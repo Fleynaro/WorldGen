@@ -121,7 +121,7 @@ export const forestBuilder = defineBuilder<ForestBuilderInput, WorldObject>({
     const buildingAnchors = landscape.anchors.filter((anchor) => anchor.type === AnchorKind.BuildingSite);
     const clearings = terrain.clearings;
     const forbidden = (x: number, z: number): boolean => {
-      if (Math.max(Math.abs(x), Math.abs(z)) > width * 0.47) return true;
+      if (Math.max(Math.abs(x), Math.abs(z)) > (context.chunk ? width / 2 - spacing / 2 : width * 0.47)) return true;
       if (nearCaveEntrance(landscape, x, z, Math.max(3, input.clearingRadius))) return true;
       if (
         clearings.some(

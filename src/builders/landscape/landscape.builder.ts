@@ -15,6 +15,8 @@ import { BoatPlacementSettingsSchema } from '../boats/placement/boat-placement.s
 import { CitySettingsSchema } from '../city/city.schema';
 import { LandscapeProfileSchema } from '../../world/world-profile';
 import { CaveSettingsSchema } from '../caves/cave.schema';
+import { chunkSeed, type ChunkAddress } from '../../world/chunk-address';
+import { RIVER_HALO, streamMountains, streamRivers, streamMountainHeight } from './stream-terrain';
 
 const compositionSchema = schema.object(
   {
@@ -230,6 +232,7 @@ export type TerrainData = {
   readonly clearings: readonly { x: number; z: number; radius: number }[];
   readonly rivers: readonly { points: readonly { x: number; z: number }[]; width: number }[];
   readonly waterLevel: number;
+  readonly streamAddress?: ChunkAddress;
 };
 
 export function getTerrainData(landscape: WorldObject): TerrainData {
@@ -243,12 +246,17 @@ function baseHeightAt(landscape: WorldObject, x: number, z: number): number {
   const detailAmplitude = Number(properties.detailAmplitude);
   const data = getTerrainData(landscape);
   const seed = Number(properties.seed);
+  const worldX = x + (data.streamAddress?.x ?? 0) * width;
+  const worldZ = z + (data.streamAddress?.z ?? 0) * width;
   let height =
     hillAmplitude *
-    (0.25 * Math.sin((x + (seed % 43)) * 0.018) +
-      0.2 * Math.cos((z - (seed % 37)) * 0.022) +
-      0.12 * Math.sin((x + z) * 0.031));
-  height += detailAmplitude * (Math.sin(x * 0.11 + z * 0.07) * 0.36 + Math.cos(z * 0.13 - x * 0.085) * 0.3);
+    (0.25 * Math.sin((worldX + (seed % 43)) * 0.018) +
+      0.2 * Math.cos((worldZ - (seed % 37)) * 0.022) +
+      0.12 * Math.sin((worldX + worldZ) * 0.031));
+  height += detailAmplitude * (Math.sin(worldX * 0.11 + worldZ * 0.07) * 0.36 + Math.cos(worldZ * 0.13 - worldX * 0.085) * 0.3);
+  if (data.streamAddress) {
+    return height + Math.min(Number(properties.mountainHeight), streamMountainHeight(data.mountainCenters, x, z));
+  }
   for (const mountain of data.mountainCenters) {
     const distance = Math.hypot(x - mountain.x, z - mountain.z);
     const radius = mountain.radius;
@@ -272,6 +280,8 @@ export function landscapeHeightAt(landscape: WorldObject, x: number, z: number):
   const positions = geometry.getAttribute('position');
   const segments = geometry.parameters.widthSegments;
   const width = geometry.parameters.width;
+  if (getTerrainData(landscape).streamAddress && Math.max(Math.abs(x), Math.abs(z)) > width / 2)
+    return carvedHeightAt(landscape, x, z);
   const gx = THREE.MathUtils.clamp((x / width + 0.5) * segments, 0, segments);
   const gz = THREE.MathUtils.clamp((z / width + 0.5) * segments, 0, segments);
   const ix = Math.min(segments - 1, Math.floor(gx));
@@ -342,6 +352,27 @@ function smoothstep(min: number, max: number, value: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** Recompute only the edge normals from a shared height stencil, including after cave cuts. */
+export function alignStreamTerrainNormals(landscape: WorldObject): void {
+  if (!getTerrainData(landscape).streamAddress) return;
+  const surface = landscape.children.find((child) => child.name === 'landscape:terrain-surface');
+  if (!(surface instanceof THREE.Mesh) || !(surface.geometry instanceof THREE.PlaneGeometry)) return;
+  const geometry = surface.geometry;
+  const positions = geometry.getAttribute('position');
+  const normals = geometry.getAttribute('normal');
+  const half = geometry.parameters.width / 2;
+  const step = geometry.parameters.width / geometry.parameters.widthSegments;
+  const normal = new THREE.Vector3();
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), z = positions.getZ(i);
+    if (Math.max(Math.abs(x), Math.abs(z)) < half - 0.001) continue;
+    normal.set(carvedHeightAt(landscape, x - step, z) - carvedHeightAt(landscape, x + step, z), 2 * step,
+      carvedHeightAt(landscape, x, z - step) - carvedHeightAt(landscape, x, z + step)).normalize();
+    normals.setXYZ(i, normal.x, normal.y, normal.z);
+  }
+  normals.needsUpdate = true;
+}
+
 const elevationArguments = schema.object(
   {
     x: schema.field(
@@ -396,7 +427,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
     const randomContext = createBuildContext(input.seed, context.namespace);
     const width = input.width;
     const random = randomContext.random;
-    const terrainData: TerrainData = {
+    const finiteTerrain: TerrainData = {
       mountainCenters: Array.from({ length: input.mountainCount }, () => ({
         x: random.range(-width * 0.43, width * 0.43),
         z: random.range(-width * 0.43, width * 0.43),
@@ -426,6 +457,14 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
         return { points, width: input.riverWidth };
       }),
     };
+    const terrainData: TerrainData = context.chunk
+      ? {
+          ...finiteTerrain,
+          mountainCenters: streamMountains(input, context.chunk),
+          rivers: streamRivers(input, context.chunk),
+          streamAddress: context.chunk,
+        }
+      : finiteTerrain;
     const displayName = 'Generated Landscape';
     const world = new WorldObject({
       id: stableId(context, 'landscape'),
@@ -456,7 +495,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
     const channelHeights = terrainData.rivers.flatMap((river) =>
       river.points.map((point) => baseHeightAt(world, point.x, point.z)),
     );
-    const waterLevel = channelHeights.length ? Math.min(...channelHeights) - 0.6 : 0;
+    const waterLevel = context.chunk ? -1 : channelHeights.length ? Math.min(...channelHeights) - 0.6 : 0;
     world.userData.terrainData = { ...terrainData, waterLevel };
     world.userData.terrainQuery = 'terrain.elevationAt';
     world.addMethod({
@@ -499,7 +538,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       if (input.riverCount && height < waterLevel + 1.4) {
         color.lerp(wetSoil, 0.8 * (1 - smoothstep(waterLevel + 0.2, waterLevel + 1.4, height)));
       }
-      const detail = Math.sin(x * 0.08 + z * 0.05) * 0.035;
+      const detail = Math.sin((x + (context.chunk?.x ?? 0) * width) * 0.08 + (z + (context.chunk?.z ?? 0) * width) * 0.05) * 0.035;
       color.offsetHSL(0, 0, detail);
       colors.push(color.r, color.g, color.b);
     }
@@ -518,6 +557,10 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       },
       'Landscape height field and terrain geometry generated',
     );
+    if (context.chunk) {
+      const uv = terrainGeometry.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + context.chunk.x, uv.getY(i) - context.chunk.z);
+    }
     const terrainTexture = createTerrainTexture(input.seed);
     terrainTexture.repeat.set(width / 26, width / 26);
     const terrain = new THREE.Mesh(
@@ -528,6 +571,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
     terrain.receiveShadow = true;
     terrain.castShadow = true;
     world.add(terrain);
+    alignStreamTerrainNormals(world);
 
     terrainData.clearings.forEach((clearing, index) => {
       const y = landscapeHeightAt(world, clearing.x, clearing.z);
@@ -553,6 +597,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       });
     });
     terrainData.mountainCenters.forEach((mountain, index) => {
+      if (context.chunk && Math.max(Math.abs(mountain.x), Math.abs(mountain.z)) >= width / 2) return;
       world.addAnchor({
         id: `${world.metadata.id}:mountain:${index}`,
         name: `Mountain region ${index + 1}`,
@@ -566,15 +611,17 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
     });
     const rippleTexture = createWaterNormalTexture();
     terrainData.rivers.forEach((river, index) => {
-      const positions = river.points.flatMap((point, pointIndex) => {
-        const previous = river.points[Math.max(0, pointIndex - 1)]!;
-        const next = river.points[Math.min(river.points.length - 1, pointIndex + 1)]!;
+      const points = context.chunk ? river.points.slice(RIVER_HALO, -RIVER_HALO) : river.points;
+      const positions = points.flatMap((point, pointIndex) => {
+        const previous = river.points[Math.max(0, pointIndex + (context.chunk ? RIVER_HALO : 0) - 1)]!;
+        const next = river.points[Math.min(river.points.length - 1, pointIndex + (context.chunk ? RIVER_HALO : 0) + 1)]!;
         const dx = next.x - previous.x;
         const dz = next.z - previous.z;
         const length = Math.hypot(dx, dz) || 1;
         // The water mesh overlaps the banks; the terrain hides its outer edges.
-        const px = (-dz / length) * river.width * 0.73;
-        const pz = (dx / length) * river.width * 0.73;
+        // Streamed strips use a constant-X cross section so adjacent meshes share the entire edge.
+        const px = context.chunk ? 0 : (-dz / length) * river.width * 0.73;
+        const pz = context.chunk ? river.width * 0.73 * length / dx : (dx / length) * river.width * 0.73;
         const y = waterLevel;
         return [
           THREE.MathUtils.clamp(point.x + px, -width / 2, width / 2),
@@ -586,7 +633,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
         ];
       });
       const indices: number[] = [];
-      for (let i = 0; i < river.points.length - 1; i++) {
+      for (let i = 0; i < points.length - 1; i++) {
         const a = i * 2;
         indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
       }
@@ -594,7 +641,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geometry.setIndex(indices);
       const uv: number[] = [];
-      for (let i = 0; i < positions.length; i += 3) uv.push(positions[i]! / 9, positions[i + 2]! / 9);
+      for (let i = 0; i < positions.length; i += 3) uv.push((positions[i]! + (context.chunk?.x ?? 0) * width) / 9, (positions[i + 2]! + (context.chunk?.z ?? 0) * width) / 9);
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geometry.computeVertexNormals();
       const water = new THREE.Mesh(
@@ -626,7 +673,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
         position: [0, 0, 0],
         shape: meshSurface(
           water,
-          river.points.map(({ x, z }) => [x, waterLevel, z] as const),
+          points.map(({ x, z }) => [x, waterLevel, z] as const),
           river.width * 0.75,
         ),
         visible: true,
@@ -734,6 +781,7 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
       const registry = context.registry;
       if (!registry) return landscape;
       const features = input.composition;
+      const featureSeed = context.chunk ? chunkSeed(input.seed, context.chunk) : input.seed;
       if (features.trails?.settings.enabled) {
         const builder = registry.resolve({
           id: features.trails.builderId,
@@ -741,7 +789,7 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
           outputType: ObjectKind.Trail,
         });
         const trails = builder.build(
-          { landscape, seed: input.seed, ...features.trails.settings },
+          { landscape, seed: featureSeed, ...features.trails.settings },
           context.child('trails'),
         );
         if (features.carts?.settings.enabled) {
@@ -750,7 +798,7 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
             builderType: BuilderKind.Placement,
             outputType: ObjectKind.CartFleet,
           });
-          placement.build({ trails, seed: input.seed, ...features.carts.settings }, context.child('carts'));
+          placement.build({ trails, seed: featureSeed, ...features.carts.settings }, context.child('carts'));
         }
       }
       if (features.boats?.settings.enabled) {
@@ -759,7 +807,7 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
           builderType: BuilderKind.Placement,
           outputType: ObjectKind.BoatFleet,
         });
-        builder.build({ landscape, seed: input.seed, ...features.boats.settings }, context.child('boats'));
+        builder.build({ landscape, seed: featureSeed, ...features.boats.settings }, context.child('boats'));
       }
       if (features.houses?.settings.enabled) {
         const builder = registry.resolve({
@@ -767,7 +815,7 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
           builderType: BuilderKind.Placement,
           outputType: ObjectKind.House,
         });
-        builder.build({ landscape, seed: input.seed, ...features.houses.settings }, context.child('houses'));
+        builder.build({ landscape, seed: featureSeed, ...features.houses.settings }, context.child('houses'));
       }
       if (features.caves?.settings.enabled) {
         const builder = registry.resolve({
@@ -775,7 +823,7 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
           builderType: BuilderKind.Landscape,
           outputType: ObjectKind.Cave,
         });
-        builder.build({ landscape, seed: input.seed, ...features.caves.settings }, context.child('caves'));
+        builder.build({ landscape, seed: featureSeed, ...features.caves.settings }, context.child('caves'));
       }
       if (features.forest?.settings.enabled) {
         const builder = registry.resolve({
@@ -783,7 +831,7 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
           builderType: BuilderKind.Vegetation,
           outputType: ObjectKind.Forest,
         });
-        builder.build({ landscape, seed: input.seed, ...features.forest.settings }, context.child('forest'));
+        builder.build({ landscape, seed: featureSeed, ...features.forest.settings }, context.child('forest'));
       }
       if (features.grass?.settings.enabled) {
         const builder = registry.resolve({
@@ -791,7 +839,7 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
           builderType: BuilderKind.Vegetation,
           outputType: ObjectKind.Grass,
         });
-        builder.build({ landscape, seed: input.seed, ...features.grass.settings }, context.child('grass'));
+        builder.build({ landscape, seed: featureSeed, ...features.grass.settings }, context.child('grass'));
       }
       if (features.city) {
         const citySettings = CitySettingsSchema.parse(
@@ -803,8 +851,9 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
           builderType: BuilderKind.City,
           outputType: ObjectKind.City,
         });
-        builder.build({ landscape, seed: input.seed, ...citySettings }, context.child('city'));
+        builder.build({ landscape, seed: featureSeed, ...citySettings }, context.child('city'));
       }
+      alignStreamTerrainNormals(landscape);
       return landscape;
     },
   },

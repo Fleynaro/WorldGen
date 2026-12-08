@@ -113,8 +113,9 @@ export const grassBuilder = defineBuilder<GrassBuilderInput, WorldObject>({
       attempt++
     ) {
       candidateAttempts++;
-      const x = random.range(-width * 0.48, width * 0.48);
-      const z = random.range(-width * 0.48, width * 0.48);
+      const extent = width * (context.chunk ? 0.5 : 0.48);
+      const x = random.range(-extent, extent);
+      const z = random.range(-extent, extent);
       if (nearCaveEntrance(landscape, x, z, input.clumpSize + 1)) continue;
       const y = landscapeHeightAt(landscape, x, z);
       if (
