@@ -11,4 +11,4 @@ The editor now materializes a coordinate-indexed window of terrestrial chunks ra
 
 ## Verification
 
-Added deterministic coordinate, window, river-halo and city-port unit tests. Local pnpm, TypeScript build and Chromium execution are unavailable in the connector-only editing environment. Run the repository's full format, build, unit and visual commands before merging.
+Added deterministic coordinate, window, river-halo and city-port unit tests, actual terrain and water seam assertions, resource-disposal and regeneration assertions, and a browser test for changing the resident window. Local pnpm, TypeScript build and Chromium execution are unavailable in the connector-only editing environment. Run the repository's full format, build, unit and visual commands before merging.

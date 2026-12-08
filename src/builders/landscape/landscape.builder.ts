@@ -463,7 +463,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
     world.userData.terrainData = structuredClone(terrainData);
     if (input.streaming) world.userData.streamCoordinates = input.streaming;
     // Establish the datum from uncarved ground before generating any terrain vertices.
-    const channelHeights = terrainData.rivers.flatMap((river) =>
+    const channelHeights = input.streaming ? [] : terrainData.rivers.flatMap((river) =>
       river.points.map((point) => baseHeightAt(world, point.x, point.z)),
     );
     const waterLevel = input.streaming ? 0 : channelHeights.length ? Math.min(...channelHeights) - 0.6 : 0;

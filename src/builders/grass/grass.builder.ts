@@ -70,6 +70,7 @@ export const grassBuilder = defineBuilder<GrassBuilderInput, WorldObject>({
     const data = getTerrainData(landscape);
     const width = Number(landscape.properties.width);
     const random = createBuildContext(input.seed, context.namespace).random;
+    const extent = landscape.userData.streamCoordinates ? width / 2 - 0.25 : width * 0.48;
     const displayName = 'Grass Layer';
     const grass = new WorldObject({
       id: stableId(context, 'grass'),
@@ -113,8 +114,8 @@ export const grassBuilder = defineBuilder<GrassBuilderInput, WorldObject>({
       attempt++
     ) {
       candidateAttempts++;
-      const x = random.range(-width * 0.48, width * 0.48);
-      const z = random.range(-width * 0.48, width * 0.48);
+      const x = random.range(-extent, extent);
+      const z = random.range(-extent, extent);
       if (nearCaveEntrance(landscape, x, z, input.clumpSize + 1)) continue;
       const y = landscapeHeightAt(landscape, x, z);
       if (

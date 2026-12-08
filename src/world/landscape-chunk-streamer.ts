@@ -28,6 +28,7 @@ export class LandscapeChunkStreamer {
   private radius = 1;
   private nextBuildAt = 0;
   private windowKey = '';
+  private dirty = false;
 
   constructor(
     private readonly input: LandscapeComposerInput,
@@ -57,11 +58,17 @@ export class LandscapeChunkStreamer {
   }
 
   setRadius(radius: number): void {
-    this.radius = Math.max(0, Math.min(2, Math.round(Number.isFinite(radius) ? radius : 1)));
+    const next = Math.max(0, Math.min(2, Math.round(Number.isFinite(radius) ? radius : 1)));
+    if (this.radius !== next) this.dirty = true;
+    this.radius = next;
   }
 
   get status(): string {
-    return `${this.loaded.size} / ${(2 * this.radius + 1) ** 2} chunks · ${this.size} units each`;
+    return `${this.loaded.size} / ${(2 * this.radius + 1) ** 2} chunks · ${this.size} units each${this.failed.size ? ' · ' + this.failed.size + ' failed' : ''}`;
+  }
+
+  get viewDistance(): number {
+    return (this.radius + 0.5) * this.size;
   }
 
   private build(coordinate: ChunkCoordinate): WorldObject {
@@ -101,7 +108,8 @@ export class LandscapeChunkStreamer {
     const signature = centerKey + '/' + this.radius;
     const wanted = wantedChunks(x, z, this.size, this.radius);
     const keys = new Set(wanted.map(chunkKey));
-    let changed = false;
+    let changed = this.dirty;
+    this.dirty = false;
     if (this.windowKey !== signature) {
       this.windowKey = signature;
       for (const [key, chunk] of this.loaded) {
@@ -127,6 +135,7 @@ export class LandscapeChunkStreamer {
       changed = true;
     } catch (error) {
       this.failed.add(key);
+      changed = true;
       rootLogger.error({ err: error, chunk: key }, 'Chunk generation failed');
     }
     this.nextBuildAt = now + 120;
@@ -155,9 +164,11 @@ export class LandscapeChunkStreamer {
           this.loaded.set(key, next);
           // The next frame reconciles the window with the new camera position.
           this.windowKey = '';
+          this.dirty = true;
           return this.resolveFlight(from, to);
         } catch (error) {
           this.failed.add(key);
+          this.dirty = true;
           rootLogger.error({ err: error, chunk: key }, 'Flight destination generation failed');
         }
       }

@@ -88,6 +88,8 @@ export const forestBuilder = defineBuilder<ForestBuilderInput, WorldObject>({
     const random = createBuildContext(input.seed, context.namespace).random;
     const width = Number(landscape.properties.width);
     const spacing = input.minimumSpacing;
+    // Half a spacing on either side of a seam preserves cross-tile tree clearance.
+    const placementExtent = landscape.userData.streamCoordinates ? width / 2 - spacing / 2 : width * 0.46;
     const cellSize = spacing * 0.78;
     const occupied = new Map<string, [number, number][]>();
     const placements: TreePlacement[] = [];
@@ -121,7 +123,7 @@ export const forestBuilder = defineBuilder<ForestBuilderInput, WorldObject>({
     const buildingAnchors = landscape.anchors.filter((anchor) => anchor.type === AnchorKind.BuildingSite);
     const clearings = terrain.clearings;
     const forbidden = (x: number, z: number): boolean => {
-      if (Math.max(Math.abs(x), Math.abs(z)) > width * 0.47) return true;
+      if (Math.max(Math.abs(x), Math.abs(z)) > placementExtent) return true;
       if (nearCaveEntrance(landscape, x, z, Math.max(3, input.clearingRadius))) return true;
       if (
         clearings.some(
@@ -166,8 +168,8 @@ export const forestBuilder = defineBuilder<ForestBuilderInput, WorldObject>({
     const rejectedSamples: { x: number; z: number; reason: string; value?: number; limit?: number }[] = [];
     for (let attempt = 0; attempt < maxAttempts && placements.length < input.treeCount; attempt++) {
       candidateAttempts++;
-      const x = random.range(-width * 0.46, width * 0.46);
-      const z = random.range(-width * 0.46, width * 0.46);
+      const x = random.range(-placementExtent, placementExtent);
+      const z = random.range(-placementExtent, placementExtent);
       const y = landscapeHeightAt(landscape, x, z);
       if (forbidden(x, z)) {
         rejectedCandidates.forbiddenZone++;
