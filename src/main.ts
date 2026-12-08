@@ -280,6 +280,8 @@ function regenerate(): void {
         };
         const input: LandscapeComposerInput = {
           ...defaults,
+          // Scale urban tiles to their requested district footprint, keeping city blocks dense at borders.
+          ...(defaults.composition.city ? { width: Math.max(300, Math.ceil(Number(cityFootprintInput.value) * 1.2 / 10) * 10) } : {}),
           composition,
         };
         nextStream = new ChunkStream(input, registry, (chunk) => {

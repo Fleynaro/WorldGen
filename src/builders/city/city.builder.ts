@@ -122,7 +122,8 @@ export const cityBuilder = defineBuilder<CityBuilderInput, WorldObject>({
       );
     city.add(streetscape);
     city.properties.buildingCount = buildings.children.filter((child) => child instanceof WorldObject).length;
-    city.addAnchor({
+    // The shared urban lattice has downtown centers every two chunks, not one per district.
+    if (!plan.districtPeriod || (context.chunk && context.chunk.x % 2 === 0 && context.chunk.z % 2 === 0)) city.addAnchor({
       id: `${city.metadata.id}:downtown`,
       name: 'Downtown district',
       type: AnchorKind.BuildingSite,

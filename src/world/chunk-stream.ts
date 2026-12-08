@@ -124,6 +124,7 @@ export class ChunkStream {
     }
 
     const job = this.job;
+    if (!job) return changed;
     try {
       const stage = job.stages.next();
       if (!stage.done) {

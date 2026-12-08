@@ -26,7 +26,7 @@ export function streamMountains(input: LandscapeInput, address: ChunkAddress): M
 }
 
 export const RIVER_STEPS = 128;
-export const RIVER_HALO = 8;
+export const RIVER_HALO = 32;
 
 // Each row has stable east/west river corridors. The centerline is evaluated in
 // world X; no endpoint, width, or water datum is chosen independently per chunk.

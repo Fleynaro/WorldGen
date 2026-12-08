@@ -891,3 +891,5 @@ Changed files: [src/core/builders/build-context.ts](../src/core/builders/build-c
 Verification: added deterministic coordinate, mountain, river, and city-port unit tests. Local build, formatter, unit and visual tests could not be executed in the connector environment; verification remains required.
 
 Additional streaming work: cooperative staged generation, radius-zero boundary prefetch, detached partial-job cancellation and disposal, seam-geometry and residency regression tests. Also changed [builder registry](../src/core/builders/builder-registry.ts) and [boat placement](../src/builders/boats/placement/boat-placement.builder.ts). Tests remain unexecuted in this environment.
+
+Urban refinement: replaced the initial district connectors with a common multi-port street lattice and world-coordinate zoning. Tuned urban tile size and bounded river height queries to their local sample windows. Updated seam tests to cover multiple roads, both coordinate axes, and zoning. Changed [city composition](../src/builders/city/city.builder.ts).

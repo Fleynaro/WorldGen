@@ -32,6 +32,9 @@ export type CityPlan = {
   readonly seed: number;
   readonly footprint: number;
   readonly downtownRadius: number;
+  /** World-space periodic district centers allow zoning to continue across local tile origins. */
+  readonly districtPeriod?: number;
+  readonly districtOrigin?: CityPoint;
   readonly roads: readonly CityRoadRoute[];
   readonly junctions: readonly CityPoint[];
 };
@@ -238,8 +241,15 @@ export function districtAtDistance(distance: number, downtownRadius: number): Ci
 }
 
 export function buildingHeightForDistance(distance: number, plan: CityPlan): number {
-  const falloff = Math.max(0, 1 - distance / (plan.footprint * 0.48));
+  const falloff = Math.max(0, 1 - distance / ((plan.districtPeriod ?? plan.footprint) * 0.48));
   return 3 + Math.round(38 * falloff * falloff);
+}
+
+export function cityDistrictDistance(plan: CityPlan, x: number, z: number): number {
+  if (!plan.districtPeriod || !plan.districtOrigin) return Math.hypot(x, z);
+  const period = plan.districtPeriod;
+  const offset = (coordinate: number) => coordinate - Math.round(coordinate / period) * period;
+  return Math.hypot(offset(x + plan.districtOrigin.x), offset(z + plan.districtOrigin.z));
 }
 
 export function lotEnvelope(lot: CityLot) {
@@ -275,7 +285,7 @@ export function allocateCityLots(
         const setback = roadHalfWidth(route) + 2.2 + envelopeDepth / 2;
         const x = center.x - center.dz * side * setback;
         const z = center.z + center.dx * side * setback;
-        const radialDistance = Math.hypot(x, z);
+        const radialDistance = cityDistrictDistance(plan, x, z);
         if (
           Math.max(Math.abs(x), Math.abs(z)) + Math.max(envelopeWidth, envelopeDepth) / 2 >
           plan.footprint * 0.49

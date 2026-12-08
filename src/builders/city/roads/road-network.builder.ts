@@ -34,7 +34,7 @@ import {
   type RoadSample,
 } from './road-surface';
 import { CityRoadNetworkInputSchema, type CityRoadNetworkInput } from './road-network.schema';
-import { connectCityChunk } from '../stream-city-plan';
+import { createStreamingCityPlan } from '../stream-city-plan';
 
 const CityRoadPropertiesSchema = BaseObjectPropertiesSchema.extend(
   {
@@ -307,14 +307,16 @@ export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldO
   build(rawInput, context) {
     const input = CityRoadNetworkInputSchema.parse(rawInput, 'city-roads.input');
     const landscape = input.landscape;
-    const localPlan: CityPlan = createCityPlan({
+    const options = {
       seed: input.seed,
       footprint: Math.min(input.footprint, Number(landscape.properties.width) * 0.94),
       roadComplexity: input.roadComplexity,
       buildingDensity: 0.75,
       rivers: getTerrainData(landscape).rivers,
-    });
-    const plan = context.chunk ? connectCityChunk(localPlan, Number(landscape.properties.width)) : localPlan;
+    };
+    const plan: CityPlan = context.chunk
+      ? createStreamingCityPlan(options, Number(landscape.properties.width), context.chunk, Number(landscape.properties.seed))
+      : createCityPlan(options);
     const roadNetwork = new WorldObject({
       id: stableId(context, 'city-roads'),
       objectType: ObjectKind.CityRoads,

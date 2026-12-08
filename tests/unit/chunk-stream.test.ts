@@ -14,8 +14,8 @@ vi.mock('../../src/core/logging/logger', () => {
 import { chunkAt, chunkKey, chunkNeighborhood, chunkSeed } from '../../src/world/chunk-address';
 import { streamMountains, streamMountainHeight, streamRivers, RIVER_HALO } from '../../src/builders/landscape/stream-terrain';
 import { defaultLandscapeInput } from '../../src/builders/landscape/landscape.schema';
-import { connectCityChunk } from '../../src/builders/city/stream-city-plan';
-import { createCityPlan } from '../../src/builders/city/city-plan';
+import { createStreamingCityPlan } from '../../src/builders/city/stream-city-plan';
+import { cityDistrictDistance } from '../../src/builders/city/city-plan';
 
 describe('streaming coordinates and shared plans', () => {
   const input = defaultLandscapeInput;
@@ -44,15 +44,23 @@ describe('streaming coordinates and shared plans', () => {
       expect(west.points[west.points.length - RIVER_HALO - 1 + i]!.z).toBe(east.points[RIVER_HALO + i]!.z);
     }
   });
-  it('uses identical city ports independent of district seeds', () => {
-    const make = (seed: number) => connectCityChunk(createCityPlan({ seed, footprint: 400, roadComplexity: 3, buildingDensity: 0.65 }), input.width);
-    const a = make(7).junctions.filter((p) => p.streamBoundary);
-    const b = make(19).junctions.filter((p) => p.streamBoundary);
-    expect(a).toEqual(b);
-    expect(a[1]!.x - a[0]!.x).toBe(input.width);
-    expect(a[1]!.z).toBe(a[0]!.z);
-    expect(a[3]!.z - a[2]!.z).toBe(input.width);
-    expect(a[3]!.x).toBe(a[2]!.x);
+  it('uses the same connected city lattice ports and zoning on opposite edges', () => {
+    const urban = { ...input, width: 480, riverCount: 2 };
+    const make = (x: number, z: number) => createStreamingCityPlan({
+      seed: chunkSeed(7, { x, z }), footprint: 400, roadComplexity: 3, buildingDensity: 0.65,
+      rivers: streamRivers(urban, { x, z }),
+    }, urban.width, { x, z }, urban.seed);
+    const a = make(0, 0), b = make(1, 0), c = make(0, -1);
+    const edge = urban.width / 2;
+    const eastWest = (plan: typeof a, x: number) => plan.junctions.filter((p) => p.streamBoundary && p.x === x).map((p) => p.z).sort((m, n) => m - n);
+    const northSouth = (plan: typeof a, z: number) => plan.junctions.filter((p) => p.streamBoundary && p.z === z).map((p) => p.x).sort((m, n) => m - n);
+    expect(eastWest(a, edge).length).toBeGreaterThan(1);
+    expect(eastWest(a, edge)).toEqual(eastWest(b, -edge));
+    expect(northSouth(a, -edge)).toEqual(northSouth(c, edge));
+    for (let t = -edge; t <= edge; t += 10) {
+      expect(cityDistrictDistance(a, edge, t)).toBeCloseTo(cityDistrictDistance(b, -edge, t), 10);
+      expect(cityDistrictDistance(a, t, -edge)).toBeCloseTo(cityDistrictDistance(c, t, edge), 10);
+    }
   });
 });
 

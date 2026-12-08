@@ -302,9 +302,14 @@ export function landscapeWaterLevel(landscape: WorldObject): number {
   return getTerrainData(landscape).waterLevel;
 }
 
-function riverDistance(x: number, z: number, points: TerrainData['rivers'][number]['points']): number {
+function riverDistance(x: number, z: number, points: TerrainData['rivers'][number]['points'], influence?: number): number {
   let distance = Infinity;
-  for (let i = 0; i < points.length - 1; i++)
+  // Stream centerlines have uniformly spaced X samples. Restrict each height query
+  // to segments whose X intervals can affect the carved channel, including its halo.
+  const step = points[1] && points[0] ? points[1].x - points[0].x : 0;
+  const first = influence !== undefined && step > 0 ? Math.max(0, Math.floor((x - influence - points[0]!.x) / step)) : 0;
+  const last = influence !== undefined && step > 0 ? Math.min(points.length - 1, Math.ceil((x + influence - points[0]!.x) / step) + 1) : points.length - 1;
+  for (let i = first; i < last; i++)
     distance = Math.min(distance, pointSegmentDistance(x, z, points[i]!, points[i + 1]!));
   return distance;
 }
@@ -314,7 +319,7 @@ function carvedHeightAt(landscape: WorldObject, x: number, z: number): number {
   const base = baseHeightAt(landscape, x, z);
   let height = Infinity;
   for (const river of data.rivers) {
-    const distance = riverDistance(x, z, river.points) / river.width;
+    const distance = riverDistance(x, z, river.points, data.streamAddress ? river.width * 1.35 : undefined) / river.width;
     if (distance >= 1.35) continue;
     // Cut a submerged bed and sloping banks around the common water plane.
     const bank = data.waterLevel + THREE.MathUtils.lerp(-1.8, 0.9, smoothstep(0.22, 0.58, distance));
