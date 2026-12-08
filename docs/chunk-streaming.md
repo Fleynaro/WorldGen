@@ -12,3 +12,5 @@ The editor now materializes a coordinate-indexed window of terrestrial chunks ra
 ## Verification
 
 Added deterministic coordinate, window, river-halo and city-port unit tests, actual terrain and water seam assertions, resource-disposal and regeneration assertions, and a browser test for changing the resident window. Local pnpm, TypeScript build and Chromium execution are unavailable in the connector-only editing environment. Run the repository's full format, build, unit and visual commands before merging.
+
+The standalone geography module was copied from the committed source (Git blob SHA verified), compiled with TypeScript 5.8.3 in strict mode, and passed a Node smoke test covering signed chunk coordinates, resident window sizes, 9,540 shared river samples, and 540 shared mountain features. This is not a full project build or browser test.

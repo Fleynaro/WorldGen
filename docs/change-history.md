@@ -893,3 +893,5 @@ Mountain features now use a deterministic planning halo, so mountain ranges can 
 Additional changes: [forest placement](../src/builders/forest/forest.builder.ts), [grass placement](../src/builders/grass/grass.builder.ts), [chunk lifecycle and geometry tests](../tests/unit/chunk-streamer.test.ts), [editor streaming test](../tests/chunk-streaming.spec.ts).
 
 Verification: added tests; local format, build, unit and visual commands could not be executed in the connector-only environment.
+
+The standalone geography module was copied from the committed source (Git blob SHA verified), compiled with TypeScript 5.8.3 in strict mode, and passed a Node smoke test covering signed chunk coordinates, resident window sizes, 9,540 shared river samples, and 540 shared mountain features. This is not a full project build or browser test.
