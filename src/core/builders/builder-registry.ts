@@ -24,6 +24,8 @@ export type BuilderDefinition<P extends object = object, O extends WorldObject =
     readonly initiallyExpanded?: readonly string[];
   };
   readonly build: (input: P, context: BuildContext) => O;
+  /** Optional cooperative generation path. Each yield exposes the same partially built root. */
+  readonly buildStages?: (input: P, context: BuildContext) => Generator<O, O, void>;
 };
 
 export function defineBuilder<P extends object, O extends WorldObject>(

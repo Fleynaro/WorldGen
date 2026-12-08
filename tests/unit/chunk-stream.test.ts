@@ -1,4 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { createBuildContext } from '../../src/core/builders/build-context';
+import { BuilderRegistry } from '../../src/core/builders/builder-registry';
+import { landscapeBuilder, landscapeComposerBuilder } from '../../src/builders/landscape/landscape.builder';
+import { createDefaultWorldInput } from '../../src/world/default-world';
+import { ChunkStream } from '../../src/world/chunk-stream';
+import { disposeRenderResources } from '../../src/core/world/dispose-render-resources';
+
+vi.mock('../../src/core/logging/logger', () => {
+  const logger = { child: () => logger, debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  return { createScopedLogger: () => logger, serializeForLog: () => null };
+});
 import { chunkAt, chunkKey, chunkNeighborhood, chunkSeed } from '../../src/world/chunk-address';
 import { streamMountains, streamMountainHeight, streamRivers, RIVER_HALO } from '../../src/builders/landscape/stream-terrain';
 import { defaultLandscapeInput } from '../../src/builders/landscape/landscape.schema';
@@ -41,5 +53,71 @@ describe('streaming coordinates and shared plans', () => {
     expect(a[1]!.z).toBe(a[0]!.z);
     expect(a[3]!.z - a[2]!.z).toBe(input.width);
     expect(a[3]!.x).toBe(a[2]!.x);
+  });
+});
+
+describe('resident terrain geometry and lifecycle', () => {
+  const input = { ...defaultLandscapeInput, width: 640, terrainResolution: 48, riverWidth: 22 };
+  const half = input.width / 2;
+  const build = (x: number, z: number) =>
+    landscapeBuilder.build(input, createBuildContext(input.seed, 'tile/' + x + ',' + z, undefined, { x, z }));
+
+  it('matches actual height, normals, colors, UVs and water edge vertices', () => {
+    const a = build(0, 0);
+    const b = build(1, 0);
+    const mesh = (root: THREE.Object3D, name: string) => root.getObjectByName(name) as THREE.Mesh;
+    const ga = mesh(a, 'landscape:terrain-surface').geometry as THREE.PlaneGeometry;
+    const gb = mesh(b, 'landscape:terrain-surface').geometry as THREE.PlaneGeometry;
+    const row = ga.parameters.widthSegments + 1;
+    for (let z = 0; z < row; z++) {
+      const ai = z * row + row - 1, bi = z * row;
+      for (const name of ['position', 'normal', 'color', 'uv']) {
+        const va = ga.getAttribute(name), vb = gb.getAttribute(name);
+        expect(va.getX(ai)).toBeCloseTo(vb.getX(bi) + (name === 'position' ? input.width : 0), 4);
+        expect(va.getY(ai)).toBeCloseTo(vb.getY(bi), 4);
+        if (va.itemSize === 3) expect(va.getZ(ai)).toBeCloseTo(vb.getZ(bi), 4);
+      }
+    }
+    const wa = mesh(a, 'landscape:river:1').geometry.getAttribute('position');
+    const wb = mesh(b, 'landscape:river:1').geometry.getAttribute('position');
+    for (let side = 0; side < 2; side++) {
+      const ai = wa.count - 2 + side;
+      expect(wa.getX(ai)).toBeCloseTo(wb.getX(side) + input.width, 4);
+      expect(wa.getY(ai)).toBe(wb.getY(side));
+      expect(wa.getZ(ai)).toBeCloseTo(wb.getZ(side), 4);
+    }
+    disposeRenderResources(a);
+    disposeRenderResources(b);
+  });
+
+  it('generates only requested chunks, allows radius-zero crossings and evicts old geometry', () => {
+    const registry = new BuilderRegistry();
+    registry.register(landscapeComposerBuilder);
+    const unloaded = vi.fn();
+    const stream = new ChunkStream({ ...createDefaultWorldInput(91, 'summer', 'open-meadow'), terrainResolution: 48, composition: {} }, registry, unloaded);
+    stream.setRenderDistance(0);
+    stream.update(0, 0, true);
+    expect(stream.loadedCount).toBe(1);
+    expect(stream.pendingCount).toBe(0);
+    const origin = stream.root.children[0]!;
+    const terrain = origin.getObjectByName('landscape:terrain-surface') as THREE.Mesh;
+    const disposed = vi.fn();
+    terrain.geometry.addEventListener('dispose', disposed);
+    const from = new THREE.Vector3(half - 1, 10, 0);
+    const to = new THREE.Vector3(half + 1, 10, 0);
+    expect(stream.resolveFlight(from, to)).toBe(from);
+    stream.update(from.x, from.z);
+    expect(stream.loadedCount).toBe(1);
+    expect(stream.pendingCount).toBe(1);
+    expect(stream.resolveFlight(from, to)).toBe(from);
+    stream.update(from.x, from.z);
+    expect(stream.loadedCount).toBe(2);
+    expect(stream.resolveFlight(from, to)).not.toBe(from);
+    stream.update(to.x, to.z);
+    expect(stream.loadedCount).toBe(1);
+    expect(unloaded).toHaveBeenCalledWith(origin);
+    expect(disposed).toHaveBeenCalledOnce();
+    stream.close();
+    disposeRenderResources(stream.root);
   });
 });

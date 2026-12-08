@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createBuildContext, stableId } from '../core/builders/build-context';
+import { createBuildContext, stableId, type BuildContext } from '../core/builders/build-context';
 import type { BuilderRegistry } from '../core/builders/builder-registry';
 import { BaseObjectPropertiesSchema, ObjectKind } from '../core/schema/common';
 import { WorldObject } from '../core/world/world-object';
@@ -20,6 +20,8 @@ export class ChunkStream {
   private centerKey = '';
   private distance = DEFAULT_RENDER_DISTANCE;
   private pending: ChunkAddress[] = [];
+  private requested: ChunkAddress | undefined;
+  private job: { address: ChunkAddress; context: BuildContext; stages: Generator<WorldObject, WorldObject, void>; partial?: WorldObject } | undefined;
   private readonly size: number;
 
   constructor(
@@ -42,7 +44,8 @@ export class ChunkStream {
   }
 
   get loadedCount(): number { return this.loaded.size; }
-  get pendingCount(): number { return this.pending.length; }
+  get pendingCount(): number { return this.pending.length + (this.job ? 1 : 0); }
+  get chunkSize(): number { return this.size; }
 
   setRenderDistance(value: number): void {
     const next = Math.max(0, Math.min(MAX_RENDER_DISTANCE, Math.round(value)));
@@ -51,16 +54,37 @@ export class ChunkStream {
     this.centerKey = '';
   }
 
-  /** Reconcile the desired set on movement, then perform at most one synchronous builder job.
-   * Work is nearest-first and obsolete jobs are removed before they ever allocate geometry.
-   */
-  update(x: number, z: number): boolean {
+  private cancelJob(): void {
+    if (!this.job) return;
+    this.job.stages.return(this.job.partial ?? this.root);
+    if (this.job.partial) disposeRenderResources(this.job.partial);
+    this.job = undefined;
+  }
+
+  private publish(address: ChunkAddress, chunk: WorldObject): void {
+    chunk.position.set(address.x * this.size, 0, address.z * this.size);
+    this.loaded.set(chunkKey(address), chunk);
+    this.root.add(chunk);
+    this.root.updateMatrixWorld(true);
+  }
+
+  /** Reconcile residency, then advance one builder stage. A radius-zero flight can
+   * request the next tile before crossing; that temporary prefetch is released
+   * if the camera changes direction. Only complete chunks enter the scene. */
+  update(x: number, z: number, eager = false): boolean {
     const center = chunkAt(x, z, this.size);
-    const key = chunkKey(center);
+    const requested = this.requested;
+    this.requested = undefined;
+    const key = chunkKey(center) + ':' + (requested ? chunkKey(requested) : '');
     let changed = false;
     if (key !== this.centerKey) {
       this.centerKey = key;
       const desired = chunkNeighborhood(center, this.distance);
+      if (requested && chunkKey(requested) !== chunkKey(center)) {
+        const index = desired.findIndex((address) => chunkKey(address) === chunkKey(requested));
+        if (index >= 0) desired.splice(index, 1);
+        desired.splice(1, 0, requested);
+      }
       const keys = new Set(desired.map(chunkKey));
       for (const [id, chunk] of this.loaded) {
         if (keys.has(id)) continue;
@@ -71,23 +95,48 @@ export class ChunkStream {
         changed = true;
       }
       for (const id of this.failed) if (!keys.has(id)) this.failed.delete(id);
-      this.pending = desired.filter((address) => !this.loaded.has(chunkKey(address)) && !this.failed.has(chunkKey(address)));
+      if (this.job && (!keys.has(chunkKey(this.job.address)) ||
+        (requested && chunkKey(this.job.address) !== chunkKey(requested) && !this.loaded.has(chunkKey(requested))))) {
+        this.cancelJob();
+      }
+      this.pending = desired.filter((address) =>
+        !this.loaded.has(chunkKey(address)) && !this.failed.has(chunkKey(address)) &&
+        (!this.job || chunkKey(this.job.address) !== chunkKey(address)));
     }
-    const next = this.pending.shift();
-    if (!next) return changed;
-    const id = chunkKey(next);
-    const context = createBuildContext(this.input.seed, 'chunk/' + id, this.registry, next);
+
+    if (!this.job) {
+      const next = this.pending.shift();
+      if (!next) return changed;
+      const id = chunkKey(next);
+      const context = createBuildContext(this.input.seed, 'chunk/' + id, this.registry, next);
+      try {
+        const builder = this.registry.resolve({ id: 'world.landscape-composer', outputType: ObjectKind.Landscape });
+        if (eager || !builder.buildStages) {
+          this.publish(next, builder.build(this.input, context));
+          return true;
+        }
+        this.job = { address: next, context, stages: builder.buildStages(this.input, context) };
+      } catch (error) {
+        this.failed.add(id);
+        context.logger.error({ err: error, chunk: id }, 'Chunk generation failed');
+        return changed;
+      }
+    }
+
+    const job = this.job;
     try {
-      const chunk = this.registry.resolve({ id: 'world.landscape-composer', outputType: ObjectKind.Landscape })
-        .build(this.input, context);
-      chunk.position.set(next.x * this.size, 0, next.z * this.size);
-      this.loaded.set(id, chunk);
-      this.root.add(chunk);
-      this.root.updateMatrixWorld(true);
+      const stage = job.stages.next();
+      if (!stage.done) {
+        job.partial = stage.value;
+        return changed;
+      }
+      this.publish(job.address, stage.value);
+      this.job = undefined;
       return true;
     } catch (error) {
-      this.failed.add(id);
-      context.logger.error({ err: error, chunk: id }, 'Chunk generation failed');
+      this.failed.add(chunkKey(job.address));
+      job.context.logger.error({ err: error, chunk: chunkKey(job.address) }, 'Chunk stage failed');
+      this.cancelJob();
       return changed;
     }
   }
@@ -104,7 +153,10 @@ export class ChunkStream {
   resolveFlight(from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3 {
     const chunk = this.chunkFor(to.x, to.z);
     // Do not enter ungenerated ground, including when generation failed.
-    if (!chunk) return from;
+    if (!chunk) {
+      this.requested = chunkAt(to.x, to.z, this.size);
+      return from;
+    }
     if (chunk === this.chunkFor(from.x, from.z) && getCaveVolumes(chunk).length) {
       return resolveCaveFlight(chunk, from.clone().sub(chunk.position), to.clone().sub(chunk.position)).add(chunk.position);
     }
@@ -133,7 +185,9 @@ export class ChunkStream {
 
   /** Root disposal is owned by the editor; drop references and cancel queued work. */
   close(): void {
+    this.cancelJob();
     this.pending = [];
+    this.requested = undefined;
     this.loaded.clear();
     this.failed.clear();
   }

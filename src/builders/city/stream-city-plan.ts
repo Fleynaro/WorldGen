@@ -20,7 +20,7 @@ export function connectCityChunk(plan: CityPlan, width: number): CityPlan {
     const axis = (p: CityPoint) => sign * (horizontal ? p.x : p.z);
     const across = (p: CityPoint) => horizontal ? p.z : p.x;
     const outer = Math.max(...plan.junctions.map(axis));
-    const candidates = plan.junctions.filter((p) => axis(p) >= outer - 12);
+    const candidates = plan.junctions.filter((p) => axis(p) >= outer - 0.001);
     const node = candidates.reduce((a, b) => Math.abs(across(a) - across(port)) <= Math.abs(across(b) - across(port)) ? a : b);
     const mid: CityPoint = horizontal
       ? { x: port.x - sign * 30, z: port.z }

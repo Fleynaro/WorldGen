@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BuilderKind, ObjectKind } from '../../core/schema/common';
-import { createBuildContext, stableId } from '../../core/builders/build-context';
+import { createBuildContext, stableId, type BuildContext } from '../../core/builders/build-context';
 import { defineBuilder, type BuilderDefinition } from '../../core/builders/builder-registry';
 import { WorldObject, type ObjectMethodSchema } from '../../core/world/world-object';
 import { schema } from '../../core/schema/schema';
@@ -765,6 +765,101 @@ function createTerrainTexture(seed: number): THREE.DataTexture {
   return texture;
 }
 
+/** The same composition order serves the finite lab and the cooperative chunk scheduler. */
+function* buildLandscapeStages(
+  rawInput: LandscapeComposerInput,
+  context: BuildContext,
+): Generator<WorldObject, WorldObject, void> {
+  const input = LandscapeComposerInputSchema.parse(rawInput, 'landscape-composer.input');
+  const landscape = landscapeBuilder.build(input, context.child('landscape'));
+  landscape.metadata.builderId = 'world.landscape-composer';
+  const registry = context.registry;
+  if (!registry) return landscape;
+  yield landscape;
+  const features = input.composition;
+  const featureSeed = context.chunk ? chunkSeed(input.seed, context.chunk) : input.seed;
+  if (features.trails?.settings.enabled) {
+    const builder = registry.resolve({
+      id: features.trails.builderId,
+      builderType: BuilderKind.Trail,
+      outputType: ObjectKind.Trail,
+    });
+    const trails = builder.build(
+      { landscape, seed: featureSeed, ...features.trails.settings },
+      context.child('trails'),
+    );
+    if (features.carts?.settings.enabled) {
+      const placement = registry.resolve({
+        id: features.carts.builderId,
+        builderType: BuilderKind.Placement,
+        outputType: ObjectKind.CartFleet,
+      });
+      placement.build({ trails, seed: featureSeed, ...features.carts.settings }, context.child('carts'));
+    }
+    yield landscape;
+  }
+  if (features.boats?.settings.enabled) {
+    const builder = registry.resolve({
+      id: features.boats.builderId,
+      builderType: BuilderKind.Placement,
+      outputType: ObjectKind.BoatFleet,
+    });
+    builder.build({ landscape, seed: featureSeed, ...features.boats.settings }, context.child('boats'));
+    yield landscape;
+  }
+  if (features.houses?.settings.enabled) {
+    const builder = registry.resolve({
+      id: features.houses.builderId,
+      builderType: BuilderKind.Placement,
+      outputType: ObjectKind.House,
+    });
+    builder.build({ landscape, seed: featureSeed, ...features.houses.settings }, context.child('houses'));
+    yield landscape;
+  }
+  if (features.caves?.settings.enabled) {
+    const builder = registry.resolve({
+      id: features.caves.builderId,
+      builderType: BuilderKind.Landscape,
+      outputType: ObjectKind.Cave,
+    });
+    builder.build({ landscape, seed: featureSeed, ...features.caves.settings }, context.child('caves'));
+    yield landscape;
+  }
+  if (features.forest?.settings.enabled) {
+    const builder = registry.resolve({
+      id: features.forest.builderId,
+      builderType: BuilderKind.Vegetation,
+      outputType: ObjectKind.Forest,
+    });
+    builder.build({ landscape, seed: featureSeed, ...features.forest.settings }, context.child('forest'));
+    yield landscape;
+  }
+  if (features.grass?.settings.enabled) {
+    const builder = registry.resolve({
+      id: features.grass.builderId,
+      builderType: BuilderKind.Vegetation,
+      outputType: ObjectKind.Grass,
+    });
+    builder.build({ landscape, seed: featureSeed, ...features.grass.settings }, context.child('grass'));
+    yield landscape;
+  }
+  if (features.city) {
+    const citySettings = CitySettingsSchema.parse(
+      features.city.settings,
+      'landscape-composer.city.settings',
+    );
+    const builder = registry.resolve({
+      id: features.city.builderId,
+      builderType: BuilderKind.City,
+      outputType: ObjectKind.City,
+    });
+    builder.build({ landscape, seed: featureSeed, ...citySettings }, context.child('city'));
+    yield landscape;
+  }
+  alignStreamTerrainNormals(landscape);
+  return landscape;
+}
+
 export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput, WorldObject> = defineBuilder(
   {
     id: 'world.landscape-composer',
@@ -774,87 +869,12 @@ export const landscapeComposerBuilder: BuilderDefinition<LandscapeComposerInput,
     builderType: BuilderKind.Landscape,
     outputType: ObjectKind.Landscape,
     inputSchema: LandscapeComposerInputSchema,
+    buildStages: buildLandscapeStages,
     build(rawInput, context) {
-      const input = LandscapeComposerInputSchema.parse(rawInput, 'landscape-composer.input');
-      const landscape = landscapeBuilder.build(input, context.child('landscape'));
-      landscape.metadata.builderId = 'world.landscape-composer';
-      const registry = context.registry;
-      if (!registry) return landscape;
-      const features = input.composition;
-      const featureSeed = context.chunk ? chunkSeed(input.seed, context.chunk) : input.seed;
-      if (features.trails?.settings.enabled) {
-        const builder = registry.resolve({
-          id: features.trails.builderId,
-          builderType: BuilderKind.Trail,
-          outputType: ObjectKind.Trail,
-        });
-        const trails = builder.build(
-          { landscape, seed: featureSeed, ...features.trails.settings },
-          context.child('trails'),
-        );
-        if (features.carts?.settings.enabled) {
-          const placement = registry.resolve({
-            id: features.carts.builderId,
-            builderType: BuilderKind.Placement,
-            outputType: ObjectKind.CartFleet,
-          });
-          placement.build({ trails, seed: featureSeed, ...features.carts.settings }, context.child('carts'));
-        }
-      }
-      if (features.boats?.settings.enabled) {
-        const builder = registry.resolve({
-          id: features.boats.builderId,
-          builderType: BuilderKind.Placement,
-          outputType: ObjectKind.BoatFleet,
-        });
-        builder.build({ landscape, seed: featureSeed, ...features.boats.settings }, context.child('boats'));
-      }
-      if (features.houses?.settings.enabled) {
-        const builder = registry.resolve({
-          id: features.houses.builderId,
-          builderType: BuilderKind.Placement,
-          outputType: ObjectKind.House,
-        });
-        builder.build({ landscape, seed: featureSeed, ...features.houses.settings }, context.child('houses'));
-      }
-      if (features.caves?.settings.enabled) {
-        const builder = registry.resolve({
-          id: features.caves.builderId,
-          builderType: BuilderKind.Landscape,
-          outputType: ObjectKind.Cave,
-        });
-        builder.build({ landscape, seed: featureSeed, ...features.caves.settings }, context.child('caves'));
-      }
-      if (features.forest?.settings.enabled) {
-        const builder = registry.resolve({
-          id: features.forest.builderId,
-          builderType: BuilderKind.Vegetation,
-          outputType: ObjectKind.Forest,
-        });
-        builder.build({ landscape, seed: featureSeed, ...features.forest.settings }, context.child('forest'));
-      }
-      if (features.grass?.settings.enabled) {
-        const builder = registry.resolve({
-          id: features.grass.builderId,
-          builderType: BuilderKind.Vegetation,
-          outputType: ObjectKind.Grass,
-        });
-        builder.build({ landscape, seed: featureSeed, ...features.grass.settings }, context.child('grass'));
-      }
-      if (features.city) {
-        const citySettings = CitySettingsSchema.parse(
-          features.city.settings,
-          'landscape-composer.city.settings',
-        );
-        const builder = registry.resolve({
-          id: features.city.builderId,
-          builderType: BuilderKind.City,
-          outputType: ObjectKind.City,
-        });
-        builder.build({ landscape, seed: featureSeed, ...citySettings }, context.child('city'));
-      }
-      alignStreamTerrainNormals(landscape);
-      return landscape;
+      const stages = buildLandscapeStages(rawInput, context);
+      let stage = stages.next();
+      while (!stage.done) stage = stages.next();
+      return stage.value;
     },
   },
 );

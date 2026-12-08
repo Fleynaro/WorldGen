@@ -288,7 +288,8 @@ function regenerate(): void {
           }
         });
         nextStream.setRenderDistance(Number(renderDistance.value));
-        nextStream.update(0, 0);
+        nextStream.update(0, 0, true);
+        if (!nextStream.loadedCount) throw new Error('Initial chunk generation failed.');
         nextWorld = nextStream.root;
         nextWorld.add(
           skyBuilder.build(
@@ -317,7 +318,7 @@ function regenerate(): void {
       flight.setSpaceMode(isSpace);
       flight.setStreamingMode(stream !== undefined);
       chunkCounter.textContent = stream ? String(stream.loadedCount) + ' CHUNKS' : '';
-      if (stream) editor.setTerrainViewDistance(Number(renderDistance.value), 640);
+      if (stream) editor.setTerrainViewDistance(Number(renderDistance.value), stream.chunkSize);
       if (isSpace) {
         const pose = nextWorld.userData.presentationCamera as {
           position: [number, number, number];
@@ -513,7 +514,7 @@ for (const input of [endorRadius, stationRadius, shipLength]) {
 renderDistance.addEventListener('input', () => {
   syncRangeOutput(renderDistance, '#renderDistanceValue');
   stream?.setRenderDistance(Number(renderDistance.value));
-  if (stream) editor.setTerrainViewDistance(Number(renderDistance.value), 640);
+  if (stream) editor.setTerrainViewDistance(Number(renderDistance.value), stream.chunkSize);
 });
 
 function updateProfileControls(profile: WorldProfile): void {

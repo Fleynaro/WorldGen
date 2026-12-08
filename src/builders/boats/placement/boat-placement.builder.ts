@@ -97,6 +97,9 @@ export const boatPlacementBuilder = defineBuilder<BoatPlacementBuilderInput, Wor
         rejectedSpacing++;
         continue;
       }
+      // Reserve half the spacing on both sides of a chunk boundary, so adjacent
+      // fleets cannot independently place overlapping boats on the same river.
+      if (context.chunk && Math.abs(candidate.point.x) + Math.max(input.minimumSpacing / 2, input.boat.length / 2) > Number(landscape.properties.width) / 2) continue;
       const route = candidate.route;
       const previous = route[candidate.pointIndex - 1]!;
       const next = route[candidate.pointIndex + 1]!;

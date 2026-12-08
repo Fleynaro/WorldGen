@@ -166,8 +166,9 @@ export const forestBuilder = defineBuilder<ForestBuilderInput, WorldObject>({
     const rejectedSamples: { x: number; z: number; reason: string; value?: number; limit?: number }[] = [];
     for (let attempt = 0; attempt < maxAttempts && placements.length < input.treeCount; attempt++) {
       candidateAttempts++;
-      const x = random.range(-width * 0.46, width * 0.46);
-      const z = random.range(-width * 0.46, width * 0.46);
+      const extent = context.chunk ? width / 2 - spacing / 2 : width * 0.46;
+      const x = random.range(-extent, extent);
+      const z = random.range(-extent, extent);
       const y = landscapeHeightAt(landscape, x, z);
       if (forbidden(x, z)) {
         rejectedCandidates.forbiddenZone++;
