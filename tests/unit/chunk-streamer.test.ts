@@ -55,6 +55,13 @@ describe('landscape chunk lifecycle', () => {
       expect(westWater.getY(end)).toBeCloseTo(eastWater.getY(i), 5);
       expect(westWater.getZ(end)).toBeCloseTo(eastWater.getZ(i), 5);
     }
+    // Also verify the perpendicular edge: there are no river channels at a row boundary.
+    streamer.update(0, half - 1, 2000);
+    const north = streamer.landscapeAt(0, streamer.size)!;
+    for (let col = 0; col <= 128; col++) {
+      const x = -half + (col * streamer.size) / 128;
+      expect(landscapeHeightAt(west, x, half)).toBeCloseTo(landscapeHeightAt(north, x, -half), 5);
+    }
     streamer.dispose();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chunkAt, chunkKey, chunkSeed, streamLocalWeight, streamedRiverPoints, wantedChunks } from '../../src/world/chunk-geography';
+import { chunkAt, chunkKey, chunkSeed, streamLocalWeight, streamedMountainCenters, streamedRiverPoints, wantedChunks } from '../../src/world/chunk-geography';
 import { connectCityDistrict, createCityPlan } from '../../src/builders/city/city-plan';
 
 describe('streamed world geography', () => {
@@ -32,6 +32,18 @@ describe('streamed world geography', () => {
     expect(streamLocalWeight(size / 2, 0, size)).toBe(0);
     expect(streamLocalWeight(-size / 2 + size / 128, 0, size)).toBe(0);
     expect(streamLocalWeight(0, 0, size)).toBe(1);
+  });
+
+  it('shares mountain features by owner even when tiles generate independently', () => {
+    const width = 320;
+    const a = streamedMountainCenters(width, { worldSeed: 42, originX: 0, originZ: 0 }, 3, 24);
+    const b = streamedMountainCenters(width, { worldSeed: 42, originX: width, originZ: 0 }, 3, 24);
+    expect(a.local).toHaveLength(3);
+    for (const mountain of a.local) {
+      const match = b.halo.find((p) => Math.abs(p.x + width - mountain.x) < 1e-9 && p.z === mountain.z);
+      expect(match?.radius).toBe(mountain.radius);
+      expect(match?.strength).toBe(mountain.strength);
+    }
   });
 
   it('aligns district roads independently of district seeds', () => {

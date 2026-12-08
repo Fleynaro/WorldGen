@@ -15,7 +15,7 @@ import { BoatPlacementSettingsSchema } from '../boats/placement/boat-placement.s
 import { CitySettingsSchema } from '../city/city.schema';
 import { LandscapeProfileSchema } from '../../world/world-profile';
 import { CaveSettingsSchema } from '../caves/cave.schema';
-import { streamedRiverPoints, streamLocalWeight, type StreamCoordinates } from '../../world/chunk-geography';
+import { streamedMountainCenters, streamedRiverPoints, streamLocalWeight, type StreamCoordinates } from '../../world/chunk-geography';
 
 const compositionSchema = schema.object(
   {
@@ -255,10 +255,15 @@ function baseHeightAt(landscape: WorldObject, x: number, z: number): number {
       0.12 * Math.sin((globalX + globalZ) * 0.031));
   height += detailAmplitude * (Math.sin(globalX * 0.11 + globalZ * 0.07) * 0.36 + Math.cos(globalZ * 0.13 - globalX * 0.085) * 0.3);
   if (stream) height += 2;
-  for (const mountain of data.mountainCenters) {
+  const mountains = stream ? (landscape.userData.streamMountains as TerrainData['mountainCenters']) : data.mountainCenters;
+  for (const mountain of mountains) {
     const distance = Math.hypot(x - mountain.x, z - mountain.z);
     const radius = mountain.radius;
-    height += localWeight * mountain.strength * Math.exp(-(distance * distance) / (radius * radius));
+    if (stream && distance >= radius * 3) continue;
+    // Compact support gives neighboring tiles the same contributing features at a
+    // seam while allowing mountains themselves to extend across tile boundaries.
+    const taper = stream ? 1 - smoothstep(2, 3, distance / radius) : 1;
+    height += taper * mountain.strength * Math.exp(-(distance * distance) / (radius * radius));
   }
   for (const clearing of data.clearings) {
     const distance = Math.hypot(x - clearing.x, z - clearing.z);
@@ -403,8 +408,11 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
     const randomContext = createBuildContext(input.seed, context.namespace);
     const width = input.width;
     const random = randomContext.random;
+    const mountains = input.streaming
+      ? streamedMountainCenters(width, input.streaming, input.mountainCount, input.mountainHeight)
+      : undefined;
     const terrainData: TerrainData = {
-      mountainCenters: Array.from({ length: input.mountainCount }, () => ({
+      mountainCenters: mountains?.local ?? Array.from({ length: input.mountainCount }, () => ({
         x: random.range(-width * 0.43, width * 0.43),
         z: random.range(-width * 0.43, width * 0.43),
         strength: input.mountainHeight * random.range(0.58, 1),
@@ -461,7 +469,10 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       },
     });
     world.userData.terrainData = structuredClone(terrainData);
-    if (input.streaming) world.userData.streamCoordinates = input.streaming;
+    if (input.streaming && mountains) {
+      world.userData.streamCoordinates = input.streaming;
+      world.userData.streamMountains = mountains.halo;
+    }
     // Establish the datum from uncarved ground before generating any terrain vertices.
     const channelHeights = input.streaming ? [] : terrainData.rivers.flatMap((river) =>
       river.points.map((point) => baseHeightAt(world, point.x, point.z)),

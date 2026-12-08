@@ -888,6 +888,8 @@ Implemented coordinate-derived chunk generation, resident-window disposal, world
 
 Changed files: [geography](../src/world/chunk-geography.ts), [streamer](../src/world/landscape-chunk-streamer.ts), [terrain schema](../src/builders/landscape/landscape.schema.ts), [terrain builder](../src/builders/landscape/landscape.builder.ts), [city plan](../src/builders/city/city-plan.ts), [road network](../src/builders/city/roads/road-network.builder.ts), [cave openings](../src/builders/caves/cave-network.builder.ts), [editor](../src/main.ts), [flight](../src/viewport/flight-controller.ts), [renderer](../src/viewport/create-renderer.ts), [GUI](../index.html), [tests](../tests/unit/chunk-geography.test.ts), [architecture](architecture-plan.md).
 
+Mountain features now use a deterministic planning halo, so mountain ranges can span tile boundaries rather than being flattened at every seam.
+
 Additional changes: [forest placement](../src/builders/forest/forest.builder.ts), [grass placement](../src/builders/grass/grass.builder.ts), [chunk lifecycle and geometry tests](../tests/unit/chunk-streamer.test.ts), [editor streaming test](../tests/chunk-streaming.spec.ts).
 
 Verification: added tests; local format, build, unit and visual commands could not be executed in the connector-only environment.

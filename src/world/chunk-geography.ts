@@ -17,7 +17,43 @@ export function chunkSeed(seed: number, chunk: ChunkCoordinate): number {
   return (hash ^ (hash >>> 16)) >>> 0;
 }
 
-/** Local mountain and clearing contributions vanish with zero derivative at the seam. */
+export type MountainCenter = { x: number; z: number; strength: number; radius: number };
+
+/** Generate compact mountain features from their owning coordinates, not a render request.
+ * The one-tile halo is sufficient because support is limited to three radii (<= 0.51 tiles).
+ */
+export function streamedMountainCenters(
+  width: number, coordinates: StreamCoordinates, count: number, height: number,
+): { local: MountainCenter[]; halo: MountainCenter[] } {
+  const origin = chunkAt(coordinates.originX, coordinates.originZ, width);
+  const local: MountainCenter[] = [];
+  const halo: MountainCenter[] = [];
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const owner = { x: origin.x + dx, z: origin.z + dz };
+      let state = chunkSeed(coordinates.worldSeed, owner) >>> 0;
+      const next = () => {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        return state / 4294967296;
+      };
+      for (let i = 0; i < count; i++) {
+        const x = (next() - 0.5) * width * 0.86;
+        const z = (next() - 0.5) * width * 0.86;
+        const mountain = {
+          x: owner.x * width + x - coordinates.originX,
+          z: owner.z * width + z - coordinates.originZ,
+          strength: height * (0.58 + next() * 0.42),
+          radius: width * (0.07 + next() * 0.10),
+        };
+        halo.push(mountain);
+        if (!dx && !dz) local.push(mountain);
+      }
+    }
+  }
+  return { local, halo };
+}
+
+/** Local clearing contributions vanish with zero derivative at the seam. */
 export function streamLocalWeight(x: number, z: number, width: number): number {
   const t = Math.max(0, Math.min(1, (width / 2 - Math.max(Math.abs(x), Math.abs(z)) - width / 64) / (width * 0.14)));
   return t * t * (3 - 2 * t);
