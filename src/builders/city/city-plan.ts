@@ -9,7 +9,7 @@ import {
   samplePolyline,
 } from './city-geometry';
 
-export type CityPoint = { readonly x: number; readonly z: number; readonly elevationOffset?: number };
+export type CityPoint = { readonly x: number; readonly z: number; readonly elevationOffset?: number; readonly boundary?: boolean };
 export type CityRoadClass = 'highway' | 'boulevard' | 'avenue' | 'local';
 export type CityDistrict = 'downtown' | 'commercial' | 'mixed-use' | 'residential' | 'industrial';
 
@@ -176,6 +176,39 @@ export function createCityPlan(options: CityPlanOptions): CityPlan {
   };
 }
 
+/** Attach each district to its neighbors through canonical, dry edge ports.
+ * Ports are not intersections: only the interior node owns a junction patch.
+ */
+export function connectCityDistrict(plan: CityPlan, width: number): CityPlan {
+  if (!plan.junctions.length) return plan;
+  const half = width / 2;
+  const offset = width * 0.36;
+  const roads = [...plan.roads];
+  const junctions = [...plan.junctions];
+  for (const axis of ['x', 'z'] as const) {
+    const across = axis === 'x' ? 'z' : 'x';
+    for (const side of [-1, 1]) {
+      const outer = Math.max(...plan.junctions.map((p) => p[axis] * side));
+      const candidates = plan.junctions.filter((p) => p[axis] * side >= outer - 20);
+      const node = [...candidates].sort((a, b) => Math.abs(a[across] - offset) - Math.abs(b[across] - offset))[0]!;
+      const gate: CityPoint = axis === 'x'
+        ? { x: side * half, z: offset, boundary: true }
+        : { x: offset, z: side * half, boundary: true };
+      const approach: CityPoint = axis === 'x'
+        ? { x: side * (half - 20), z: offset }
+        : { x: offset, z: side * (half - 20) };
+      // Leave the outer district along its outward axis before bending toward the gate.
+      const departure: CityPoint = axis === 'x'
+        ? { x: side * Math.min(half - 24, outer + 12), z: node.z }
+        : { x: node.x, z: side * Math.min(half - 24, outer + 12) };
+      roads.push({ id: 'district-port-' + axis + '-' + side, roadClass: 'avenue',
+        width: 11.6, laneCount: 4, points: [node, departure, approach, gate] });
+      junctions.push(gate);
+    }
+  }
+  return { ...plan, footprint: width, roads, junctions };
+}
+
 export function distanceToPolyline(point: CityPoint, points: readonly CityPoint[]): number {
   let minimum = Number.POSITIVE_INFINITY;
   for (let index = 0; index < points.length - 1; index++) {
@@ -272,7 +305,7 @@ export function allocateCityLots(
         const z = center.z + center.dx * side * setback;
         const radialDistance = Math.hypot(x, z);
         if (
-          Math.max(Math.abs(x), Math.abs(z)) + Math.max(envelopeWidth, envelopeDepth) / 2 >
+          Math.max(Math.abs(x), Math.abs(z)) + Math.hypot(envelopeWidth, envelopeDepth) / 2 >
           plan.footprint * 0.49
         )
           continue;

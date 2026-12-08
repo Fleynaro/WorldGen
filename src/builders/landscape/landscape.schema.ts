@@ -3,6 +3,18 @@ import { BaseObjectPropertiesSchema, SeasonSchema } from '../../core/schema/comm
 
 export const LandscapeInputSchema = schema.object(
   {
+    streaming: schema.optional(
+      'Streaming coordinates',
+      'Internal world-space origin and seed for deterministic neighboring terrain.',
+      schema.object(
+        {
+          originX: schema.field('Origin X', 'Chunk center in world space.', schema.number({ description: 'X coordinate.' })),
+          originZ: schema.field('Origin Z', 'Chunk center in world space.', schema.number({ description: 'Z coordinate.' })),
+          worldSeed: schema.field('World seed', 'Shared geography seed.', schema.number({ description: 'World seed.' })),
+        },
+        'Shared geography coordinates for a streamed landscape tile.',
+      ),
+    ),
     seed: schema.field(
       'Seed',
       'Seed used to produce repeatable terrain and biome placement.',

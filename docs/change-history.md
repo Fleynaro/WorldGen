@@ -878,3 +878,14 @@ Add normal procedural caves and dungeons to terrain with rivers, with Minecraft-
 ### Verification
 
 Source inspection and GitHub integration. A standalone execution of the cave-plan algorithm with TypeScript annotations removed checked six-neighbor air connectivity and chamber reachability across 36 seed/maze-size/voxel-step combinations (594,034 total air cells, no failures). Local GitHub DNS access is unavailable and pnpm is not installed; the production build, formatting, Vitest and Chromium visual suite have not been run in this environment. No screenshots were generated.
+
+
+## Streamed landscape generation
+
+**Request:** Generate and stream chunks as the camera travels; expose render distance and continue rivers and city roads across regenerated neighbors.
+
+Implemented coordinate-derived chunk generation, resident-window disposal, world-space terrain and river seams, canonical city district ports, camera-local collision and cave exploration, and live render-distance controls. The existing bounded builder previews and space profile remain independent. See [streaming design and limitations](chunk-streaming.md).
+
+Changed files: [geography](../src/world/chunk-geography.ts), [streamer](../src/world/landscape-chunk-streamer.ts), [terrain schema](../src/builders/landscape/landscape.schema.ts), [terrain builder](../src/builders/landscape/landscape.builder.ts), [city plan](../src/builders/city/city-plan.ts), [road network](../src/builders/city/roads/road-network.builder.ts), [cave openings](../src/builders/caves/cave-network.builder.ts), [editor](../src/main.ts), [flight](../src/viewport/flight-controller.ts), [renderer](../src/viewport/create-renderer.ts), [GUI](../index.html), [tests](../tests/unit/chunk-geography.test.ts), [architecture](architecture-plan.md).
+
+Verification: added tests; local format, build, unit and visual commands could not be executed in the connector-only environment.

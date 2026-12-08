@@ -12,6 +12,7 @@ import { renderObjectInspector, renderWorldOverview, type InspectorElements } fr
 import { defaultStarWarsSpaceInput } from './builders/space/scene/star-wars.schema';
 import { createDefaultWorldInput } from './world/default-world';
 import type { WorldProfile } from './world/world-profile';
+import { LandscapeChunkStreamer } from './world/landscape-chunk-streamer';
 import { landscapeHeightAt } from './builders/landscape/landscape.builder';
 import { getCaveVolumes, resolveCaveFlight } from './builders/caves/cave-access';
 import type { CavePlan } from './builders/caves/cave-plan';
@@ -50,6 +51,9 @@ const cityFootprintInput = get<HTMLInputElement>('#cityFootprint');
 const cityDensityInput = get<HTMLInputElement>('#cityDensity');
 const roadComplexityInput = get<HTMLInputElement>('#roadComplexity');
 const generateButton = get<HTMLButtonElement>('#generateButton');
+const renderDistance = get<HTMLInputElement>('#renderDistance');
+const chunkSettings = get<HTMLElement>('#chunkSettings');
+const chunkCounter = get<HTMLElement>('#chunkCounter');
 const flyButton = get<HTMLButtonElement>('#flyButton');
 const anchorsButton = get<HTMLButtonElement>('#anchorsToggle');
 const flightHud = get<HTMLElement>('#flightHud');
@@ -78,6 +82,7 @@ const caveLight = new THREE.PointLight('#fff0d6', 0, 19, 2);
 editor.scene.add(caveLight);
 const anchors = new AnchorDebugLayer(editor.scene);
 let activeWorld: WorldObject | undefined;
+let streamer: LandscapeChunkStreamer | undefined;
 let selectedObject: WorldObject | undefined;
 let selectionOutline: THREE.Group | undefined;
 let selectedAnchorId: string | undefined;
@@ -192,6 +197,7 @@ function regenerate(): void {
       seedInput.value = String(seed);
       const profile = worldProfileSelect.value as WorldProfile;
       let nextWorld: WorldObject;
+      let nextStreamer: LandscapeChunkStreamer | undefined;
       if (profile === 'star-wars-space') {
         nextWorld = registry
           .resolve({ id: 'world.star-wars-space', outputType: ObjectKind.SpaceScene })
@@ -276,11 +282,17 @@ function regenerate(): void {
           ...defaults,
           composition,
         };
-        const builder = registry.resolve({
-          id: 'world.landscape-composer',
-          outputType: ObjectKind.Landscape,
+        nextStreamer = new LandscapeChunkStreamer(input, registry, Number(renderDistance.value), {
+          beforeUnload(chunk) {
+            for (let node: THREE.Object3D | null = selectedObject ?? null; node; node = node.parent) {
+              if (node === chunk) {
+                setSelection(undefined);
+                break;
+              }
+            }
+          },
         });
-        nextWorld = builder.build(input, createBuildContext(seed, 'world', registry));
+        nextWorld = nextStreamer.root;
         nextWorld.add(
           skyBuilder.build(
             { ...defaultSkyInput, seed },
@@ -294,16 +306,19 @@ function regenerate(): void {
           ),
         );
       }
-      const wasSpace = activeWorld?.metadata.objectType === ObjectKind.SpaceScene;
       const isSpace = nextWorld.metadata.objectType === ObjectKind.SpaceScene;
       if (activeWorld) {
+        setSelection(undefined);
         editor.scene.remove(activeWorld);
+        streamer?.dispose();
         disposeObjectTree(activeWorld);
       }
+      streamer = nextStreamer;
       activeWorld = nextWorld;
       editor.setWorldRoot(activeWorld);
       editor.scene.add(activeWorld);
       flight.setSpaceMode(isSpace);
+      flight.setStreamingMode(Boolean(streamer));
       if (isSpace) {
         const pose = nextWorld.userData.presentationCamera as {
           position: [number, number, number];
@@ -311,10 +326,12 @@ function regenerate(): void {
         };
         editor.camera.position.set(...pose.position);
         editor.camera.lookAt(...pose.target);
-      } else if (wasSpace) {
+      } else {
+        // Regeneration starts a fresh seed at its origin, not at the old camera's remote chunk.
         editor.camera.position.set(28, 88, 142);
         editor.camera.lookAt(0, 0, 0);
       }
+      chunkCounter.textContent = streamer ? streamer.status : '';
       buildStatus.textContent = 'WORLD READY';
       rootLogger.info({ seed, objectCount: countWorldObjects(activeWorld) }, 'World generation completed');
       objectCounter.textContent = `${countWorldObjects(activeWorld)} OBJECTS`;
@@ -348,6 +365,13 @@ function toggleFlight(): void {
     flight.enter(position, position.clone().add(editor.camera.getWorldDirection(new THREE.Vector3())));
     return;
   }
+  if (streamer) {
+    const position = editor.camera.position.clone();
+    const height = streamer.heightAt(position.x, position.z);
+    if (height !== undefined) position.y = Math.max(position.y, height + 2.5);
+    flight.enter(position, position.clone().add(editor.camera.getWorldDirection(new THREE.Vector3())));
+    return;
+  }
   let house: WorldObject | undefined;
   activeWorld.traverse((object) => {
     if (
@@ -367,7 +391,8 @@ function toggleFlight(): void {
 
 function exploreCaves(): void {
   if (!activeWorld || activeWorld.metadata.objectType !== ObjectKind.Landscape) return;
-  const cave = activeWorld.children.find(
+  const landscape = streamer?.landscapeAt(editor.camera.position.x, editor.camera.position.z) ?? activeWorld;
+  const cave = landscape.children.find(
     (child): child is WorldObject =>
       child instanceof WorldObject && child.metadata.objectType === ObjectKind.Cave,
   );
@@ -379,7 +404,11 @@ function exploreCaves(): void {
   const entry = plan.chambers[plan.entrance]!;
   const edge = plan.passages.find(([a, b]) => a === plan.entrance || b === plan.entrance);
   const next = edge ? plan.chambers[edge[0] === plan.entrance ? edge[1] : edge[0]]! : entry;
-  flight.enter(new THREE.Vector3(...entry.center), new THREE.Vector3(...next.center));
+  landscape.updateWorldMatrix(true, false);
+  flight.enter(
+    landscape.localToWorld(new THREE.Vector3(...entry.center)),
+    landscape.localToWorld(new THREE.Vector3(...next.center)),
+  );
   showToast('Explore with WASD. Space ascends; Q descends.');
 }
 
@@ -433,7 +462,11 @@ function copySelection(): void {
         )
       : selectedObject.deepCopy(`copy-${copyCount}`);
   worldMatrix.decompose(duplicate.position, duplicate.quaternion, duplicate.scale);
-  activeWorld.add(duplicate);
+  // Copies belong to their current tile and are unloaded with its procedural objects.
+  const owner = streamer?.landscapeAt(duplicate.position.x, duplicate.position.z) ?? activeWorld;
+  owner.updateWorldMatrix(true, false);
+  duplicate.position.copy(owner.worldToLocal(duplicate.position.clone()));
+  owner.add(duplicate);
   objectCounter.textContent = `${countWorldObjects(activeWorld)} OBJECTS`;
   setSelection(duplicate);
   showToast(`Copied ${copiedName}`);
@@ -472,6 +505,10 @@ const syncRangeOutput = (input: HTMLInputElement, outputId: string): void => {
   output.value = input.value;
   output.textContent = input.value;
 };
+renderDistance.addEventListener('input', () => {
+  syncRangeOutput(renderDistance, '#renderDistanceValue');
+  streamer?.setRadius(Number(renderDistance.value));
+});
 forestCountInput.addEventListener('input', () => syncRangeOutput(forestCountInput, '#forestCountValue'));
 houseCountInput.addEventListener('input', () => syncRangeOutput(houseCountInput, '#houseCountValue'));
 trailCountInput.addEventListener('input', () => syncRangeOutput(trailCountInput, '#trailCountValue'));
@@ -489,6 +526,7 @@ for (const input of [endorRadius, stationRadius, shipLength]) {
 }
 
 function updateProfileControls(profile: WorldProfile): void {
+  chunkSettings.hidden = profile === 'star-wars-space';
   natureSettings.hidden = profile !== 'woodland-retreat';
   spaceSettings.hidden = profile !== 'star-wars-space';
   seasonSelect.disabled = profile === 'star-wars-space';
@@ -543,22 +581,36 @@ function animate(timestamp: number): void {
   requestAnimationFrame(animate);
   frameTimer.update(timestamp);
   const delta = Math.min(frameTimer.getDelta(), 0.05);
-  const landscape = activeWorld?.metadata.objectType === ObjectKind.Landscape ? activeWorld : undefined;
+  const camera = editor.camera.position;
+  const modalOpen = Boolean(document.querySelector('dialog[open]'));
+  // Only the current window is materialized. New tiles are generated nearest-first
+  // in separate frame turns; no complete world is allocated during regeneration.
+  if (streamer && !modalOpen) {
+    if (streamer.update(camera.x, camera.z, timestamp)) {
+      objectCounter.textContent = `${countWorldObjects(activeWorld)} OBJECTS`;
+      chunkCounter.textContent = streamer.status;
+      anchors.rebuild(activeWorld, anchors.isEnabled ? selectedObject : undefined, selectedAnchorId);
+      if (!selectedObject) renderWorldOverview(inspectorElements, registry, countWorldObjects(activeWorld));
+    }
+  }
+  const landscape = activeWorld?.metadata.objectType === ObjectKind.Landscape && !streamer ? activeWorld : undefined;
   const hasCaves = landscape && getCaveVolumes(landscape).length > 0;
   flight.update(
     delta,
-    (x, z) => (landscape ? landscapeHeightAt(landscape, x, z) : undefined),
-    landscape && hasCaves ? (from, to) => resolveCaveFlight(landscape, from, to) : undefined,
+    (x, z) => streamer ? streamer.heightAt(x, z) : landscape ? landscapeHeightAt(landscape, x, z) : undefined,
+    streamer ? (from, to) => streamer!.resolveFlight(from, to)
+      : landscape && hasCaves ? (from, to) => resolveCaveFlight(landscape, from, to) : undefined,
   );
-  const camera = editor.camera.position;
   caveLight.position.copy(camera);
-  caveLight.intensity =
-    landscape && hasCaves && camera.y < landscapeHeightAt(landscape, camera.x, camera.z) ? 75 : 0;
-  if (!document.querySelector('dialog[open]')) editor.render(delta);
+  const ground = streamer ? streamer.heightAt(camera.x, camera.z) : landscape ? landscapeHeightAt(landscape, camera.x, camera.z) : undefined;
+  caveLight.intensity = ground !== undefined && camera.y < ground ? 75 : 0;
+  if (!modalOpen) editor.render(delta);
 }
 requestAnimationFrame(animate);
 
 window.addEventListener('beforeunload', () => {
+  streamer?.dispose();
+  if (activeWorld) disposeObjectTree(activeWorld);
   frameTimer.dispose();
   flight.dispose();
   selection.dispose();

@@ -43,6 +43,8 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
   sunlight.shadow.bias = -0.00015;
   sunlight.shadow.normalBias = 0.025;
   scene.add(sunlight);
+  scene.add(sunlight.target);
+  let streaming = false;
   let skyParent: THREE.Object3D | undefined;
   let driftingObjects: THREE.Object3D[] = [];
 
@@ -61,6 +63,7 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
     setWorldRoot(root) {
       // Orbital scenes use a directional sun and very little ambient fill, without terrestrial fog.
       const space = root instanceof WorldObject && root.metadata.objectType === ObjectKind.SpaceScene;
+      streaming = Boolean(root?.userData.chunkStreaming);
       scene.background = new THREE.Color(space ? '#010308' : '#bed0ca');
       scene.fog = space ? null : new THREE.FogExp2('#bed0ca', 0.0017);
       ambient.intensity = space ? 0.28 : 2.6;
@@ -69,6 +72,7 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
       sunlight.intensity = space ? 3.2 : 3.6;
       sunlight.castShadow = !space;
       sunlight.position.set(-145, 175, 120);
+      sunlight.target.position.set(0, 0, 0);
       camera.far = space ? 12000 : 1400;
       camera.updateProjectionMatrix();
       skyParent = root?.getObjectByName('world:sky-dome')?.parent ?? undefined;
@@ -81,10 +85,19 @@ export function createRenderer(canvas: HTMLCanvasElement): WorldRenderer {
     resize,
     render(delta) {
       if (skyParent) skyParent.position.copy(camera.position);
+      if (streaming) {
+        sunlight.target.position.set(camera.position.x, 0, camera.position.z);
+        sunlight.position.set(camera.position.x - 145, 175, camera.position.z + 120);
+      }
       for (const object of driftingObjects) {
         if (!object.parent) continue;
         object.position.x += Number(object.userData.drift) * Math.min(delta, 0.05);
-        if (object.position.x > 780) object.position.x = -780;
+        if (streaming) {
+          const wrap = (value: number, center: number) =>
+            center + ((((value - center + 780) % 1560) + 1560) % 1560) - 780;
+          object.position.x = wrap(object.position.x, camera.position.x);
+          object.position.z = wrap(object.position.z, camera.position.z);
+        } else if (object.position.x > 780) object.position.x = -780;
       }
       renderer.render(scene, camera);
     },

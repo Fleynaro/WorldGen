@@ -98,6 +98,14 @@
             <option value="winter">Winter</option></select
           ><span>⌄</span>
         </div>
+        <div id="chunkSettings">
+          <div class="rail-separator"></div>
+          <label class="range-label" for="renderDistance"
+            ><span>RENDER DISTANCE (CHUNKS)</span><output id="renderDistanceValue">1</output></label
+          >
+          <input id="renderDistance" class="range-input" type="range" min="0" max="2" step="1" value="1" />
+          <p id="chunkCounter" class="profile-description" aria-live="polite"></p>
+        </div>
         <div id="spaceSettings" hidden>
           <div class="rail-separator"></div>
           <label class="range-label" for="endorRadius"

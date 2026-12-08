@@ -8,6 +8,7 @@ import { schema } from '../../../core/schema/schema';
 import { getTerrainData, landscapeHeightAt, landscapeWaterLevel } from '../../landscape/landscape.builder';
 import {
   createCityPlan,
+  connectCityDistrict,
   findRiverCrossings,
   type CityPlan,
   type CityPoint,
@@ -87,11 +88,13 @@ function buildProfile(
   const lengths = polylineLengths(route.points);
   const length = lengths.at(-1)!;
   const trim = Math.min(JUNCTION_TRIM, length * 0.32);
-  const usable = length - trim * 2;
+  const startTrim = route.points[0]!.boundary ? 0 : trim;
+  const endTrim = route.points.at(-1)!.boundary ? 0 : trim;
+  const usable = length - startTrim - endTrim;
   const count = Math.max(2, Math.ceil(usable / 1.8));
   const rivers = getTerrainData(landscape).rivers;
   const samples: RoadSample[] = Array.from({ length: count + 1 }, (_, i) => {
-    const distance = trim + (i / count) * usable;
+    const distance = startTrim + (i / count) * usable;
     const p = samplePolyline(route.points, lengths, distance);
     const before = samplePolyline(route.points, lengths, Math.max(0, distance - 0.8));
     const after = samplePolyline(route.points, lengths, Math.min(length, distance + 0.8));
@@ -99,7 +102,10 @@ function buildProfile(
     const normalX = -(after.z - before.z) / norm;
     const normalZ = (after.x - before.x) / norm;
     const ground = groundAcross(landscape, p, normalX, normalZ, roadHalfWidth(route));
-    const fade = Math.min(1, (Math.min(i, count - i) * usable) / count / 4);
+    const fade = Math.min(1, Math.min(
+      startTrim ? (i * usable) / count / 4 : 1,
+      endTrim ? ((count - i) * usable) / count / 4 : 1,
+    ));
     return {
       x: p.x,
       z: p.z,
@@ -302,13 +308,16 @@ export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldO
   build(rawInput, context) {
     const input = CityRoadNetworkInputSchema.parse(rawInput, 'city-roads.input');
     const landscape = input.landscape;
-    const plan: CityPlan = createCityPlan({
+    const basePlan: CityPlan = createCityPlan({
       seed: input.seed,
       footprint: Math.min(input.footprint, Number(landscape.properties.width) * 0.94),
       roadComplexity: input.roadComplexity,
       buildingDensity: 0.75,
       rivers: getTerrainData(landscape).rivers,
     });
+    const plan = landscape.userData.streamCoordinates
+      ? connectCityDistrict(basePlan, Number(landscape.properties.width))
+      : basePlan;
     const roadNetwork = new WorldObject({
       id: stableId(context, 'city-roads'),
       objectType: ObjectKind.CityRoads,
@@ -338,7 +347,24 @@ export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldO
       }),
     );
     const profiles = plan.roads.map((route) => buildProfile(landscape, route, junctions));
+    // Restore canonical shared gate heights after local grading. The long approach
+    // absorbs the difference; adjacent districts never depend on each other's load order.
+    const gateHeights = new Map<string, number>();
+    for (const profile of profiles) {
+      const end = profile.route.points.at(-1)!;
+      if (end.boundary) gateHeights.set(profile.route.id, profile.samples.at(-1)!.elevation);
+    }
     gradeProfiles(profiles, junctions);
+    for (const profile of profiles) {
+      const gate = gateHeights.get(profile.route.id);
+      if (gate === undefined) continue;
+      const rows = profile.samples;
+      const end = rows.at(-1)!;
+      for (const row of rows) {
+        const distance = Math.hypot(row.x - end.x, row.z - end.z);
+        if (distance < 16) row.elevation = THREE.MathUtils.lerp(gate, row.elevation, distance / 16);
+      }
+    }
     const materials = roadMaterials();
     let bridgeCount = 0;
     let dashCount = 0;
@@ -405,9 +431,9 @@ export const cityRoadNetworkBuilder = defineBuilder<CityRoadNetworkInput, WorldO
       }
       addDry(cursor, samples.length - 1);
     }
-    Array.from(junctions.values()).forEach((junction, index) =>
-      addJunction(roadNetwork, landscape, junction, materials, index),
-    );
+    Array.from(junctions.values()).forEach((junction, index) => {
+      if (!junction.point.boundary) addJunction(roadNetwork, landscape, junction, materials, index);
+    });
     roadNetwork.userData.cityRoadPlan = plan;
     roadNetwork.userData.cityRoadProfiles = profiles;
     roadNetwork.setProperty('bridgeCount', bridgeCount);

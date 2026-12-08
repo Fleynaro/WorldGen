@@ -18,6 +18,11 @@ export class FlightController {
   private pitch = -0.1;
   private active = false;
   private spaceMode = false;
+  private streamingMode = false;
+
+  setStreamingMode(enabled: boolean): void {
+    this.streamingMode = enabled;
+  }
 
   setSpaceMode(enabled: boolean): void {
     this.spaceMode = enabled;
@@ -112,7 +117,7 @@ export class FlightController {
     if (this.desiredVelocity.lengthSq() === 0) this.velocity.multiplyScalar(Math.exp(-2.1 * delta));
     const previous = resolvePosition ? this.camera.position.clone() : undefined;
     this.camera.position.addScaledVector(this.velocity, delta);
-    if (!this.spaceMode) {
+    if (!this.spaceMode && !this.streamingMode) {
       this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -440, 440);
       this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -440, 440);
     }

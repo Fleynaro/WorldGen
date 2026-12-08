@@ -47,8 +47,20 @@ export function cutTerrainOpenings(geometry: THREE.PlaneGeometry, openings: read
     if (!openings.some((o) => x >= o.ix && x < o.ix + o.span && z >= o.iz && z < o.iz + o.span))
       indices.push(a, b, c);
   }
+  // Openings are confined to the tile interior. Preserve the canonical seam normals
+  // computed by the streamed terrain builder when the interior index buffer changes.
+  const normal = geometry.getAttribute('normal');
+  const border: { index: number; x: number; y: number; z: number }[] = [];
+  for (let index = 0; index < normal.count; index++) {
+    const x = index % row;
+    const z = Math.floor(index / row);
+    if (x === 0 || z === 0 || x === segments || z === segments)
+      border.push({ index, x: normal.getX(index), y: normal.getY(index), z: normal.getZ(index) });
+  }
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  const updated = geometry.getAttribute('normal');
+  for (const entry of border) updated.setXYZ(entry.index, entry.x, entry.y, entry.z);
 }
 
 function chamberFloor(volume: CaveVolume, chamber: Chamber): number {

@@ -15,6 +15,7 @@ import { BoatPlacementSettingsSchema } from '../boats/placement/boat-placement.s
 import { CitySettingsSchema } from '../city/city.schema';
 import { LandscapeProfileSchema } from '../../world/world-profile';
 import { CaveSettingsSchema } from '../caves/cave.schema';
+import { streamedRiverPoints, streamLocalWeight, type StreamCoordinates } from '../../world/chunk-geography';
 
 const compositionSchema = schema.object(
   {
@@ -242,23 +243,29 @@ function baseHeightAt(landscape: WorldObject, x: number, z: number): number {
   const hillAmplitude = Number(properties.hillAmplitude);
   const detailAmplitude = Number(properties.detailAmplitude);
   const data = getTerrainData(landscape);
-  const seed = Number(properties.seed);
+  const stream = landscape.userData.streamCoordinates as StreamCoordinates | undefined;
+  const seed = stream?.worldSeed ?? Number(properties.seed);
+  const globalX = x + (stream?.originX ?? 0);
+  const globalZ = z + (stream?.originZ ?? 0);
+  const localWeight = stream ? streamLocalWeight(x, z, width) : 1;
   let height =
     hillAmplitude *
-    (0.25 * Math.sin((x + (seed % 43)) * 0.018) +
-      0.2 * Math.cos((z - (seed % 37)) * 0.022) +
-      0.12 * Math.sin((x + z) * 0.031));
-  height += detailAmplitude * (Math.sin(x * 0.11 + z * 0.07) * 0.36 + Math.cos(z * 0.13 - x * 0.085) * 0.3);
+    (0.25 * Math.sin((globalX + (seed % 43)) * 0.018) +
+      0.2 * Math.cos((globalZ - (seed % 37)) * 0.022) +
+      0.12 * Math.sin((globalX + globalZ) * 0.031));
+  height += detailAmplitude * (Math.sin(globalX * 0.11 + globalZ * 0.07) * 0.36 + Math.cos(globalZ * 0.13 - globalX * 0.085) * 0.3);
+  if (stream) height += 2;
   for (const mountain of data.mountainCenters) {
     const distance = Math.hypot(x - mountain.x, z - mountain.z);
     const radius = mountain.radius;
-    height += mountain.strength * Math.exp(-(distance * distance) / (radius * radius));
+    height += localWeight * mountain.strength * Math.exp(-(distance * distance) / (radius * radius));
   }
   for (const clearing of data.clearings) {
     const distance = Math.hypot(x - clearing.x, z - clearing.z);
     height -=
-      hillAmplitude * 0.06 * Math.exp(-(distance * distance) / (clearing.radius * clearing.radius * 0.65));
+      localWeight * hillAmplitude * 0.06 * Math.exp(-(distance * distance) / (clearing.radius * clearing.radius * 0.65));
   }
+  if (stream) return height;
   const edge = Math.max(Math.abs(x), Math.abs(z)) / (width * 0.5);
   height = height * (1 - smoothstep(0.78, 1.02, edge)) + 7 * smoothstep(0.78, 1.02, edge);
   return height;
@@ -410,6 +417,8 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       }),
       waterLevel: 0,
       rivers: Array.from({ length: input.riverCount }, (_, index) => {
+        if (input.streaming)
+          return { points: streamedRiverPoints(width, input.streaming, index, input.riverCount, input.riverWidth), width: input.riverWidth };
         const points: { x: number; z: number }[] = [];
         // Densely sample the meander and extend it to the terrain boundary.
         const startX = -width * 0.5;
@@ -452,11 +461,12 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       },
     });
     world.userData.terrainData = structuredClone(terrainData);
+    if (input.streaming) world.userData.streamCoordinates = input.streaming;
     // Establish the datum from uncarved ground before generating any terrain vertices.
     const channelHeights = terrainData.rivers.flatMap((river) =>
       river.points.map((point) => baseHeightAt(world, point.x, point.z)),
     );
-    const waterLevel = channelHeights.length ? Math.min(...channelHeights) - 0.6 : 0;
+    const waterLevel = input.streaming ? 0 : channelHeights.length ? Math.min(...channelHeights) - 0.6 : 0;
     world.userData.terrainData = { ...terrainData, waterLevel };
     world.userData.terrainQuery = 'terrain.elevationAt';
     world.addMethod({
@@ -469,7 +479,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
 
     // Narrow channels require more grid samples than the requested coarse terrain may provide.
     const riverSegments = input.riverCount ? Math.min(384, Math.ceil((width / input.riverWidth) * 4)) : 0;
-    const segments = Math.max(Math.round(input.terrainResolution), riverSegments);
+    const segments = input.streaming ? 128 : Math.max(Math.round(input.terrainResolution), riverSegments);
     const terrainGeometry = new THREE.PlaneGeometry(width, width, segments, segments);
     terrainGeometry.rotateX(-Math.PI / 2);
     const positions = terrainGeometry.getAttribute('position');
@@ -499,12 +509,28 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       if (input.riverCount && height < waterLevel + 1.4) {
         color.lerp(wetSoil, 0.8 * (1 - smoothstep(waterLevel + 0.2, waterLevel + 1.4, height)));
       }
-      const detail = Math.sin(x * 0.08 + z * 0.05) * 0.035;
+      const detail = Math.sin((x + (input.streaming?.originX ?? 0)) * 0.08 + (z + (input.streaming?.originZ ?? 0)) * 0.05) * 0.035;
       color.offsetHSL(0, 0, detail);
       colors.push(color.r, color.g, color.b);
     }
     terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     terrainGeometry.computeVertexNormals();
+    if (input.streaming) {
+      // Central differences sample the same global field on both sides of a tile edge.
+      const normal = terrainGeometry.getAttribute('normal');
+      const step = width / segments;
+      const n = new THREE.Vector3();
+      for (let i = 0; i < positions.count; i++) {
+        const row = Math.floor(i / (segments + 1));
+        const col = i % (segments + 1);
+        if (row !== 0 && row !== segments && col !== 0 && col !== segments) continue;
+        const x = positions.getX(i);
+        const z = positions.getZ(i);
+        n.set(carvedHeightAt(world, x - step, z) - carvedHeightAt(world, x + step, z), 2 * step,
+          carvedHeightAt(world, x, z - step) - carvedHeightAt(world, x, z + step)).normalize();
+        normal.setXYZ(i, n.x, n.y, n.z);
+      }
+    }
     context.logger.debug(
       {
         terrainWidth: width,
@@ -518,8 +544,10 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       },
       'Landscape height field and terrain geometry generated',
     );
-    const terrainTexture = createTerrainTexture(input.seed);
+    const terrainTexture = createTerrainTexture(input.streaming?.worldSeed ?? input.seed);
     terrainTexture.repeat.set(width / 26, width / 26);
+    if (input.streaming)
+      terrainTexture.offset.set((input.streaming.originX / 26) % 1, (-input.streaming.originZ / 26) % 1);
     const terrain = new THREE.Mesh(
       terrainGeometry,
       new THREE.MeshStandardMaterial({ map: terrainTexture, vertexColors: true, roughness: 0.96 }),
@@ -566,7 +594,19 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
     });
     const rippleTexture = createWaterNormalTexture();
     terrainData.rivers.forEach((river, index) => {
-      const positions = river.points.flatMap((point, pointIndex) => {
+      const points = input.streaming
+        ? river.points.filter((point) => Math.abs(point.x) <= width / 2)
+        : river.points;
+      const positions = points.flatMap((point, pointIndex) => {
+        if (input.streaming) {
+          // Fixed-X cross sections have identical seam vertices in adjacent chunks.
+          const i = river.points.indexOf(point);
+          const previous = river.points[i - 1]!;
+          const next = river.points[i + 1]!;
+          const slope = (next.z - previous.z) / (next.x - previous.x);
+          const half = river.width * 0.73 * Math.hypot(1, slope);
+          return [point.x, waterLevel, point.z + half, point.x, waterLevel, point.z - half];
+        }
         const previous = river.points[Math.max(0, pointIndex - 1)]!;
         const next = river.points[Math.min(river.points.length - 1, pointIndex + 1)]!;
         const dx = next.x - previous.x;
@@ -586,7 +626,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
         ];
       });
       const indices: number[] = [];
-      for (let i = 0; i < river.points.length - 1; i++) {
+      for (let i = 0; i < points.length - 1; i++) {
         const a = i * 2;
         indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
       }
@@ -594,7 +634,9 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geometry.setIndex(indices);
       const uv: number[] = [];
-      for (let i = 0; i < positions.length; i += 3) uv.push(positions[i]! / 9, positions[i + 2]! / 9);
+      for (let i = 0; i < positions.length; i += 3)
+        uv.push((positions[i]! + (input.streaming?.originX ?? 0)) / 9,
+          (positions[i + 2]! + (input.streaming?.originZ ?? 0)) / 9);
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geometry.computeVertexNormals();
       const water = new THREE.Mesh(
@@ -626,7 +668,7 @@ export const landscapeBuilder = defineBuilder<LandscapeInput, WorldObject>({
         position: [0, 0, 0],
         shape: meshSurface(
           water,
-          river.points.map(({ x, z }) => [x, waterLevel, z] as const),
+          points.map(({ x, z }) => [x, waterLevel, z] as const),
           river.width * 0.75,
         ),
         visible: true,

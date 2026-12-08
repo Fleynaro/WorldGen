@@ -78,3 +78,8 @@ The selected road builder publishes the sole authoritative connected street plan
 ## Underground volume extension
 
 Landscape composition may now resolve a cave network after trails and houses and before vegetation. The height-field vertex grid remains the surface elevation contract; the cave builder removes only indexed shaft cells and provides an independent sparse 3D air volume and inward-facing shell. Entrance and chamber anchors expose underground content to other builders, while a registered dungeon builder can furnish a chamber. Flight queries the same volume without changing height-only placement semantics. See [the cave builder design](../src/builders/caves/README.md).
+
+
+## Resident landscape chunks
+
+Terrestrial world generation is moving from a bounded composition to a coordinate-addressed resident window. The existing landscape composer is the tile materializer; global geography and canonical district boundary ports are shared independently of load order. Keep builder previews bounded and the orbital profile separate. See [the streaming contract](chunk-streaming.md) for implementation details and follow-up limitations.
