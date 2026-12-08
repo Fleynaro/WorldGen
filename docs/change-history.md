@@ -895,3 +895,5 @@ Additional streaming work: cooperative staged generation, radius-zero boundary p
 Urban refinement: replaced the initial district connectors with a common multi-port street lattice and world-coordinate zoning. Tuned urban tile size and bounded river height queries to their local sample windows. Updated seam tests to cover multiple roads, both coordinate axes, and zoning. Changed [city composition](../src/builders/city/city.builder.ts).
 
 Fixed an orphan-port case found by standalone numeric seam checks on 300-unit districts with two rivers. River corridors now publish their full meander envelope; east/west through-lanes must clear that envelope on both sides. Added a regression test over negative and positive coordinates.
+
+Standalone numerical verification after the through-lane fix: 9,555 mountain/river seam comparisons and 588 city-edge comparisons across tile widths 300, 480 and 580, with positive and negative coordinates and one or two rivers, completed without mismatches. This executed the extracted pure planning algorithms with TypeScript annotations removed; it does not replace the TypeScript build, Vitest or Chromium visual tests.
